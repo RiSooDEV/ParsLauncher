@@ -280,3 +280,5 @@ precargo ok=true vpsPosted=true bytes=15461
      Running makensis to produce D:\a\ParsLauncher\ParsLauncher\src-tauri\target\release\bundle\nsis\Pars Launcher_3.0.0_x64-setup.exe
     Finished 1 bundle at:
         D:\a\ParsLauncher\ParsLauncher\src-tauri\target\release\bundle\nsis\Pars Launcher_3.0.0_x64-setup.exe (9.90 MiB)
+
+[vps] posted=true
