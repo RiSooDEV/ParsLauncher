@@ -57,7 +57,7 @@ pub static GLOBAL_CACHE: LazyLock<sync::Mutex<Global>> = LazyLock::new(|| {
 });
 
 pub const LAUNCHER_NAME: &str = "ParsLauncher";
-pub const LAUNCHER_VERSION: &str = "1.1.0";
+pub const LAUNCHER_VERSION: &str = "2.0.0";
 
 /// Direct-connect target passed on the command line
 /// (`--server <host>[:port]` or `--server <host> --port <port>`).
@@ -323,6 +323,13 @@ pub fn run() {
             commands::account::pars_account_upload_skin,
             commands::account::pars_account_sync_save,
             commands::account::pars_account_sync_load,
+            commands::sakura::sakura_get_config,
+            commands::sakura::sakura_set_config,
+            commands::sakura::sakura_test_ding,
+            commands::sakura::sakura_start_session,
+            commands::sakura::sakura_stop_session,
+            commands::sakura::sakura_session_status,
+            commands::sakura::sakura_build_chunk_datapack,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -372,5 +379,20 @@ async fn play(
     let result =
         launch_game(app.clone(), selected_version.clone(), &versions, direct_connect).await?;
     commands::pars::on_play_session(&app, &selected_version);
+
+    // Sakura session: mention ding + auto reconnect for the MethoriaCraft
+    // server (rebuilt for Pars Launcher — no third-party client code).
+    let sakura_cfg = crate::services::sakura::load_sakura_config();
+    if sakura_cfg.ding_enabled || sakura_cfg.reconnect_enabled {
+        let _ = crate::services::sakura::start_session(
+            app.clone(),
+            result.version_id.clone(),
+            result.username.clone(),
+            Some(result.pid),
+            Some(crate::services::sakura::SAKURA_DEFAULT_SERVER.to_string()),
+            Some(crate::services::sakura::SAKURA_DEFAULT_PORT),
+        );
+    }
+
     Ok(result)
 }

@@ -8,6 +8,7 @@ pub mod modrinth;
 pub mod modpacks;
 pub mod mods;
 pub mod profiles;
+pub mod sakura;
 pub mod servers;
 pub mod settings;
 pub mod ai;

@@ -13,5 +13,6 @@ pub mod mod_manager;
 pub mod modrinth_helper;
 pub mod path_safety;
 pub mod repair;
+pub mod sakura;
 pub mod utils;
 pub mod version_manager;
