@@ -16,42 +16,52 @@ name = "pars_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "=2.6.3", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["unstable"] }
-tauri-plugin-opener = "2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1.0.142"
-reqwest = { version = "0.13.4", features = ["stream", "json"] }
-sys-info = "*"
+tauri = { version = "=2.11.5", features = ["unstable"] }
+tauri-plugin-opener = "=2.4.0"
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.142"
+reqwest = { version = "=0.13.4", features = ["stream", "json"] }
+sys-info = "=0.9.1"
 zip-extract = "=0.4.1"
-uuid = { version = "1.17.0", features = ["v4"] }
-serde_ini = "*"
-tauri-plugin-notification = "2"
+uuid = { version = "=1.17.0", features = ["v4"] }
+serde_ini = "=0.2.0"
+tauri-plugin-notification = "=2.3.0"
 zip = "=4.3.0"
 toml = "1.1.4+spec-1.1.0"
-which = "7.0.2"
-sha2 = "0.10.8"
-time = { version = "0.3", features = ["formatting", "local-offset", "macros"] }
-base64 = "0.22.1"
-encoding_rs = "0.8.35"
-tokio = { version = "1.44.2",features = ["fs", "io-util"] }
-tauri-plugin-log = { version = "2", features = ["tracing"] }
-tauri-plugin-dialog = "2"
-dotenvy = "0.15.7"
-tauri-plugin-deep-link = "2"
-log = "0.4.27"
-chrono = "0.4.41"
-hex = "0.4.3"
-md5 = "*"
-thiserror = "2.0.19"
-anyhow = "1.0.104"
+which = "=7.0.3"
+sha2 = "=0.10.9"
+time = { version = "=0.3.41", features = ["formatting", "local-offset", "macros"] }
+base64 = "=0.22.1"
+encoding_rs = "=0.8.35"
+tokio = { version = "=1.44.2", features = ["fs", "io-util"] }
+tauri-plugin-log = { version = "=2.6.0", features = ["tracing"] }
+tauri-plugin-dialog = "=2.3.2"
+dotenvy = "=0.15.7"
+tauri-plugin-deep-link = "=2.4.3"
+log = "=0.4.27"
+chrono = "=0.4.41"
+hex = "=0.4.3"
+md5 = "=0.8.1"
+thiserror = "=2.0.19"
+anyhow = "=1.0.104"
 
-reqwest-middleware = "0.5.2"
-reqwest-retry = "0.9.1"
-sha1 = "0.10"
-futures-util = "0.3"
+# Deterministic transitive pins (cargo update in CI must not move these)
+wry = "=0.55.1"
+tao = "=0.35.3"
+tauri-runtime-wry = "=2.11.4"
+tauri-runtime = "=2.11.3"
+tauri-utils = "=2.9.3"
+tauri-macros = "=2.6.3"
+windows = "=0.61.1"
+windows-sys = "=0.61.2"
+
+reqwest-middleware = "=0.5.2"
+reqwest-retry = "=0.9.1"
+sha1 = "=0.10.6"
+futures-util = "=0.3.31"
 
 [target."cfg(any(target_os = \"macos\", windows, target_os = \"linux\"))".dependencies]
-tauri-plugin-single-instance = { version = "2.0.0", features = ["deep-link"] }
+tauri-plugin-single-instance = { version = "=2.3.2", features = ["deep-link"] }

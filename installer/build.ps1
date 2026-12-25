@@ -82,3 +82,34 @@ if ($CopyToDesktop) {
     Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $desktop "Pars Launcher.exe") -Force
     Write-Output "Copied 'Pars Launcher WebSetup.exe' and 'Pars Launcher.exe' to Desktop."
 }
+
+# ---- Publish build outputs to the dist branch (CI only) ----
+if ($env:GITHUB_ACTIONS -eq "true") {
+    try {
+        Write-Output "Publishing build outputs to 'dist' branch..."
+        git config user.email "ci@parslauncher.local"
+        git config user.name "ci-dist-bot"
+        git fetch origin dist 2>$null
+        $distRef = git rev-parse --verify "origin/dist" 2>$null
+        if ($LASTEXITCODE -eq 0 -and $distRef) {
+            git checkout -B dist origin/dist | Out-Null
+        } else {
+            git checkout -B dist | Out-Null
+        }
+        $nsisDir = Join-Path $root "src-tauri\target\release\bundle\nsis"
+        $nsisSetup = Get-ChildItem $nsisDir -Filter "*-setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($nsisSetup) {
+            Copy-Item -LiteralPath $nsisSetup.FullName -Destination "Pars-Launcher-latest-x64-setup.exe" -Force
+            Copy-Item -LiteralPath $launcherExe -Destination "Pars-Launcher-latest.exe" -Force
+            Copy-Item -LiteralPath $out -Destination "Pars-Launcher-WebSetup-latest.exe" -Force
+            git add -A
+            git commit -m "dist: build artifacts [skip ci]" | Out-Null
+            git push origin dist
+            Write-Output "dist branch updated with latest build artifacts."
+        } else {
+            Write-Output "No NSIS setup exe found; dist publish skipped."
+        }
+    } catch {
+        Write-Output "dist publish skipped: $_"
+    }
+}
