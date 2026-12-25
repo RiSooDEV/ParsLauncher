@@ -1,0 +1,282 @@
+TAURI-WRAP v2 2026-12-25T18:56:49.310Z
+args=["build","--bundles","nsis"]
+cwd=D:\a\ParsLauncher\ParsLauncher
+node=v22.24.0
+
+=== rustup toolchain list (exit=0) ===
+stable-x86_64-pc-windows-msvc (default)
+1.100.0-x86_64-pc-windows-msvc (active)
+
+=== cargo update (exit=0) ===
+[1m[92m    Updating[0m crates.io index
+[1m[92m     Locking[0m 0 packages to highest compatible versions
+[1m[92mnote[0m: pass `--verbose` to see 19 unchanged dependencies behind latest
+
+=== lock tauri version after update: 2.12.7 (expected 2.12.7) ===
+
+=== tauri build --bundles nsis (exit=0) ===
+[rustc-version] exit=0
+[git-cfg] exit=0
+[git-cfg] exit=0
+[git-add] exit=0
+[git-commit] exit=1
+[git-push] exit=0
+[diag] pushed diag-1-started.txt: OK
+[pnpm-build] exit=0
+[git-cfg] exit=0
+[git-cfg] exit=0
+[git-add] exit=0
+[git-commit] exit=1
+[git-push] exit=0
+[diag] pushed diag-2-frontend.txt: OK
+[cargo-build] exit=0
+[git-cfg] exit=0
+[git-cfg] exit=0
+[git-add] exit=0
+[git-commit] exit=1
+[git-push] exit=0
+[diag] pushed diag-3-cargo.txt: OK
+precargo ok=true vpsPosted=true bytes=15461
+
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `node precargo.mjs`
+[1m[93mwarning[0m: Cargo.toml: version requirement `1.1.4+spec-1.1.0` for dependency `toml` includes semver metadata which will be ignored, removing the metadata is recommended to avoid confusion
+[1m[93mwarning[0m: `parslauncher` (manifest) generated 1 warning
+[1m[92m   Compiling[0m parslauncher v1.0.0 (D:\a\ParsLauncher\ParsLauncher\src-tauri)
+[1m[93mwarning[0m[1m[97m: unused import: `std::fs`[0m
+ [1m[96m--> [0msrc\commands\profiles.rs:1:5
+  [1m[96m|[0m
+[1m[96m1[0m [1m[96m|[0m use std::fs;
+  [1m[96m|[0m     [1m[93m^^^^^^^[0m
+  [1m[96m|[0m
+  [1m[96m= [0m[1m[97mnote[0m: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m[1m[97m: unused import: `crate::services::directory_manager::get_profiles_file`[0m
+ [1m[96m--> [0msrc\commands\profiles.rs:8:5
+  [1m[96m|[0m
+[1m[96m8[0m [1m[96m|[0m use crate::services::directory_manager::get_profiles_file;
+  [1m[96m|[0m     [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `std::ops`[0m
+ [1m[96m--> [0msrc\models\utils.rs:1:5
+  [1m[96m|[0m
+[1m[96m1[0m [1m[96m|[0m use std::ops;
+  [1m[96m|[0m     [1m[93m^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `debug`[0m
+ [1m[96m--> [0msrc\models\versions.rs:3:11
+  [1m[96m|[0m
+[1m[96m3[0m [1m[96m|[0m use log::{debug, warn};
+  [1m[96m|[0m           [1m[93m^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `exists`[0m
+  [1m[96m--> [0msrc\services\game_downloader.rs:34:31
+   [1m[96m|[0m
+[1m[96m34[0m [1m[96m|[0m use std::fs::{create_dir_all, exists, File};
+   [1m[96m|[0m                               [1m[93m^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `std::ffi::OsStr`[0m
+ [1m[96m--> [0msrc\services\game_launcher.rs:2:5
+  [1m[96m|[0m
+[1m[96m2[0m [1m[96m|[0m use std::ffi::OsStr;
+  [1m[96m|[0m     [1m[93m^^^^^^^^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `error`[0m
+  [1m[96m--> [0msrc\services\game_launcher.rs:10:11
+   [1m[96m|[0m
+[1m[96m10[0m [1m[96m|[0m use log::{error, info};
+   [1m[96m|[0m           [1m[93m^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `crate::services::download_session`[0m
+  [1m[96m--> [0msrc\services\game_launcher.rs:21:5
+   [1m[96m|[0m
+[1m[96m21[0m [1m[96m|[0m use crate::services::download_session;
+   [1m[96m|[0m     [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `crate::services::game_downloader::download_version`[0m
+  [1m[96m--> [0msrc\services\game_launcher.rs:22:5
+   [1m[96m|[0m
+[1m[96m22[0m [1m[96m|[0m use crate::services::game_downloader::download_version;
+   [1m[96m|[0m     [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `crate::Global`[0m
+  [1m[96m--> [0msrc\services\game_launcher.rs:28:5
+   [1m[96m|[0m
+[1m[96m28[0m [1m[96m|[0m use crate::Global;
+   [1m[96m|[0m     [1m[93m^^^^^^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `HashSet`[0m
+ [1m[96m--> [0msrc\services\pars_store.rs:8:33
+  [1m[96m|[0m
+[1m[96m8[0m [1m[96m|[0m use std::collections::{HashMap, HashSet};
+  [1m[96m|[0m                                 [1m[93m^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `Datelike`[0m
+  [1m[96m--> [0msrc\services\pars_store.rs:12:24
+   [1m[96m|[0m
+[1m[96m12[0m [1m[96m|[0m use chrono::{TimeZone, Datelike};
+   [1m[96m|[0m                        [1m[93m^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `crate::services::game_downloader::download_file_verified_for_session`[0m
+  [1m[96m--> [0msrc\services\jdk_manager.rs:18:5
+   [1m[96m|[0m
+[1m[96m18[0m [1m[96m|[0m use crate::services::game_downloader::download_file_verified_for_session;
+   [1m[96m|[0m     [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `std::collections::HashMap`[0m
+  [1m[96m--> [0msrc\services\repair.rs:13:5
+   [1m[96m|[0m
+[1m[96m13[0m [1m[96m|[0m use std::collections::HashMap;
+   [1m[96m|[0m     [1m[93m^^^^^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `warn`[0m
+  [1m[96m--> [0msrc\services\repair.rs:16:17
+   [1m[96m|[0m
+[1m[96m16[0m [1m[96m|[0m use log::{info, warn};
+   [1m[96m|[0m                 [1m[93m^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `serde_json::Value`[0m
+  [1m[96m--> [0msrc\services\repair.rs:18:5
+   [1m[96m|[0m
+[1m[96m18[0m [1m[96m|[0m use serde_json::Value;
+   [1m[96m|[0m     [1m[93m^^^^^^^^^^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `HashKind`[0m
+  [1m[96m--> [0msrc\services\repair.rs:31:54
+   [1m[96m|[0m
+[1m[96m31[0m [1m[96m|[0m use crate::services::download_manager::{DownloadJob, HashKind, VerifySpec};
+   [1m[96m|[0m                                                      [1m[93m^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `log::info`[0m
+ [1m[96m--> [0msrc\services\utils.rs:6:5
+  [1m[96m|[0m
+[1m[96m6[0m [1m[96m|[0m use log::info;
+  [1m[96m|[0m     [1m[93m^^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused import: `models::mods::ModInfo`[0m
+  [1m[96m--> [0msrc\lib.rs:15:5
+   [1m[96m|[0m
+[1m[96m15[0m [1m[96m|[0m use models::mods::ModInfo;
+   [1m[96m|[0m     [1m[93m^^^^^^^^^^^^^^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused variable: `v`[0m
+  [1m[96m--> [0msrc\services\jdk_manager.rs:95:13
+   [1m[96m|[0m
+[1m[96m95[0m [1m[96m|[0m     for (k, v) in files
+   [1m[96m|[0m             [1m[93m^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_v`[0m
+   [1m[96m|[0m
+   [1m[96m= [0m[1m[97mnote[0m: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m[1m[97m: unused variable: `logger`[0m
+   [1m[96m--> [0msrc\services\game_downloader.rs:361:5
+    [1m[96m|[0m
+[1m[96m361[0m [1m[96m|[0m     logger: &UnboundedSender<LogLine>,
+    [1m[96m|[0m     [1m[93m^^^^^^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_logger`[0m
+
+[1m[93mwarning[0m[1m[97m: unused variable: `logger`[0m
+   [1m[96m--> [0msrc\services\game_downloader.rs:338:5
+    [1m[96m|[0m
+[1m[96m338[0m [1m[96m|[0m     logger: &UnboundedSender<LogLine>,
+    [1m[96m|[0m     [1m[93m^^^^^^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_logger`[0m
+
+[1m[93mwarning[0m[1m[97m: unused variable: `logger`[0m
+   [1m[96m--> [0msrc\services\game_downloader.rs:161:5
+    [1m[96m|[0m
+[1m[96m161[0m [1m[96m|[0m     logger: &UnboundedSender<LogLine>,
+    [1m[96m|[0m     [1m[93m^^^^^^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_logger`[0m
+
+[1m[93mwarning[0m[1m[97m: unused variable: `json_path`[0m
+  [1m[96m--> [0msrc\services\config.rs:64:52
+   [1m[96m|[0m
+[1m[96m64[0m [1m[96m|[0m fn migrate_ini_to_json(ini_path: &std::path::Path, json_path: &std::path::Path) -> Config {
+   [1m[96m|[0m                                                    [1m[93m^^^^^^^^^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_json_path`[0m
+
+[1m[93mwarning[0m[1m[97m: unused variable: `rules`[0m
+   [1m[96m--> [0msrc\services\utils.rs:300:14
+    [1m[96m|[0m
+[1m[96m300[0m [1m[96m|[0m fn push_rule(rules: &[Rule], pushing_vec: &mut Vec<String>, rule_os: &Option<RuleOS>) {
+    [1m[96m|[0m              [1m[93m^^^^^[0m [1m[93mhelp: if this is intentional, prefix it with an underscore: `_rules`[0m
+
+[1m[93mwarning[0m[1m[97m: function `version_number_key` is never used[0m
+   [1m[96m--> [0msrc\commands\downloader.rs:359:4
+    [1m[96m|[0m
+[1m[96m359[0m [1m[96m|[0m fn version_number_key(version: &str) -> Vec<u32> {
+    [1m[96m|[0m    [1m[93m^^^^^^^^^^^^^^^^^^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+[1m[93mwarning[0m[1m[97m: field `release_time` is never read[0m
+   [1m[96m--> [0msrc\commands\ai.rs:774:5
+    [1m[96m|[0m
+[1m[96m767[0m [1m[96m|[0m struct ManifestVersionEntry {
+    [1m[96m|[0m        [1m[96m--------------------[0m [1m[96mfield in this struct[0m
+[1m[96m...[0m
+[1m[96m774[0m [1m[96m|[0m     release_time: Option<String>,
+    [1m[96m|[0m     [1m[93m^^^^^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: constant `DEFAULT_CHUNK_SIZE` is never used[0m
+  [1m[96m--> [0msrc\services\download_manager.rs:43:7
+   [1m[96m|[0m
+[1m[96m43[0m [1m[96m|[0m const DEFAULT_CHUNK_SIZE: usize = 64 * 1024;
+   [1m[96m|[0m       [1m[93m^^^^^^^^^^^^^^^^^^[0m
+
+[1m[93mwarning[0m[1m[97m: unused `Result` that must be used[0m
+   [1m[96m--> [0msrc\services\game_launcher.rs:352:5
+    [1m[96m|[0m
+[1m[96m352[0m [1m[96m|[0m [1m[93m/[0m     tx_out.send(log_info(
+[1m[96m353[0m [1m[96m|[0m [1m[93m|[0m         format!("Loaded libraries: {libraries_str}"),
+[1m[96m354[0m [1m[96m|[0m [1m[93m|[0m         version_id_out_clone.clone(),
+[1m[96m355[0m [1m[96m|[0m [1m[93m|[0m     ));
+    [1m[96m|[0m [1m[93m|______^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: this `Result` may be an `Err` variant, which should be handled
+    [1m[96m= [0m[1m[97mnote[0m: `#[warn(unused_must_use)]` (part of `#[warn(unused)]`) on by default
+[1m[96mhelp[0m: use `let _ = ...` to ignore the resulting value
+    [1m[96m|[0m
+[1m[96m352[0m [1m[96m| [0m    [92mlet _ = [0mtx_out.send(log_info(
+    [1m[96m|[0m     [92m+++++++[0m
+
+[1m[93mwarning[0m[1m[97m: unused `Result` that must be used[0m
+   [1m[96m--> [0msrc\services\game_launcher.rs:356:5
+    [1m[96m|[0m
+[1m[96m356[0m [1m[96m|[0m [1m[93m/[0m     tx_out.send(log_info(
+[1m[96m357[0m [1m[96m|[0m [1m[93m|[0m         format!("Game arguments: {run_args_str}"),
+[1m[96m358[0m [1m[96m|[0m [1m[93m|[0m         version_id_out_clone.clone(),
+[1m[96m359[0m [1m[96m|[0m [1m[93m|[0m     ));
+    [1m[96m|[0m [1m[93m|______^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: this `Result` may be an `Err` variant, which should be handled
+[1m[96mhelp[0m: use `let _ = ...` to ignore the resulting value
+    [1m[96m|[0m
+[1m[96m356[0m [1m[96m| [0m    [92mlet _ = [0mtx_out.send(log_info(
+    [1m[96m|[0m     [92m+++++++[0m
+
+[1m[93mwarning[0m[1m[97m: unused `Result` that must be used[0m
+   [1m[96m--> [0msrc\services\game_launcher.rs:360:5
+    [1m[96m|[0m
+[1m[96m360[0m [1m[96m|[0m [1m[93m/[0m     tx_out.send(log_info(
+[1m[96m361[0m [1m[96m|[0m [1m[93m|[0m         format!("JVM arguments: {jvm_args_str}"),
+[1m[96m362[0m [1m[96m|[0m [1m[93m|[0m         version_id_out_clone.clone(),
+[1m[96m363[0m [1m[96m|[0m [1m[93m|[0m     ));
+    [1m[96m|[0m [1m[93m|______^[0m
+    [1m[96m|[0m
+    [1m[96m= [0m[1m[97mnote[0m: this `Result` may be an `Err` variant, which should be handled
+[1m[96mhelp[0m: use `let _ = ...` to ignore the resulting value
+    [1m[96m|[0m
+[1m[96m360[0m [1m[96m| [0m    [92mlet _ = [0mtx_out.send(log_info(
+    [1m[96m|[0m     [92m+++++++[0m
+
+[1m[93mwarning[0m: `parslauncher` (lib) generated 31 warnings (run `cargo fix --lib -p parslauncher` to apply 25 suggestions)
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 1m 35s
+       Built application at: D:\a\ParsLauncher\ParsLauncher\src-tauri\target\release\Pars Launcher.exe
+        Info Patching D:\a\ParsLauncher\ParsLauncher\src-tauri\target\release\Pars Launcher.exe with bundle type information: nsis
+        Info Verifying NSIS package
+ Downloading https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip
+        Info validating hash
+        Info extracting NSIS
+ Downloading https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.5.3/nsis_tauri_utils.dll
+        Info validating hash
+        Info Target: x64
+     Running makensis to produce D:\a\ParsLauncher\ParsLauncher\src-tauri\target\release\bundle\nsis\Pars Launcher_3.0.0_x64-setup.exe
+    Finished 1 bundle at:
+        D:\a\ParsLauncher\ParsLauncher\src-tauri\target\release\bundle\nsis\Pars Launcher_3.0.0_x64-setup.exe (9.90 MiB)
