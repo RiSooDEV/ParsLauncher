@@ -1,7 +1,7 @@
-// CI diagnosis pre-build: runs frontend build + cargo release build, captures
-// full output, and publishes the log to the repo's diag-logs branch via the
-// persisted git credentials from actions/checkout, plus a POST to the project
-// VPS as a fallback. Exits non-zero on any failure.
+// CI diagnosis pre-build: publishes build diagnostics to the repo's
+// diag-logs branch incrementally after every phase (via persisted checkout
+// credentials), so any failure's output is readable even if the overall
+// build fails. Also POSTs the final log to the project VPS as a fallback.
 import { spawnSync } from "node:child_process";
 import os from "node:os";
 import { writeFileSync } from "node:fs";
@@ -21,6 +21,27 @@ function run(cmd, args, cwd, label) {
   return { code: r.status ?? 1, out };
 }
 
+function pushToBranch(name, content) {
+  try {
+    writeFileSync(name, content);
+    run("git", ["config", "user.email", "ci-diag@parslauncher.local"], process.cwd(), "git-cfg");
+    run("git", ["config", "user.name", "ci-diag-bot"], process.cwd(), "git-cfg");
+    run("git", ["add", name], process.cwd(), "git-add");
+    run("git", ["commit", "-m", `ci: ${name} [skip ci]`], process.cwd(), "git-commit");
+    const pr = run(
+      "git",
+      ["push", "origin", "HEAD:refs/heads/diag-logs", "--force"],
+      process.cwd(),
+      "git-push",
+    );
+    console.log(`[diag] pushed ${name}: ${pr.code === 0 ? "OK" : "FAIL"}`);
+    return pr.code === 0;
+  } catch (e) {
+    console.log(`[diag] push ${name} failed: ${e}`);
+    return false;
+  }
+}
+
 async function post(text) {
   try {
     const body = text.length > 1_400_000 ? text.slice(-1_400_000) : text;
@@ -31,63 +52,41 @@ async function post(text) {
   }
 }
 
-const parts = [];
+const stamp = new Date().toISOString();
+const envText =
+  `CI-PRECARGO started ${stamp}\n` +
+  `repo=${process.env.GITHUB_REPOSITORY || "?"} run=${process.env.GITHUB_RUN_ID || "?"} sha=${process.env.GITHUB_SHA || "?"}\n` +
+  `node=${process.version} platform=${os.platform()} arch=${os.arch()}\n`;
+
+// 1) marker push FIRST — proves the hook runs and the git channel works
+pushToBranch("diag-1-started.txt", envText + run("rustc", ["--version"], process.cwd(), "rustc-version").out);
+
 let ok = true;
 
-const versions = run("rustc", ["--version"], process.cwd(), "rustc-version");
-const cargoV = run("cargo", ["--version"], process.cwd(), "cargo-version");
-const nodeV = process.version;
-parts.push(
-  `=== ENV ===\nnode=${nodeV} platform=${os.platform()} arch=${os.arch()}\n${versions.out}\n${cargoV.out}`,
-);
-
+// 2) frontend build (tsc + vite)
 const fe = run("pnpm", ["build"], process.cwd(), "pnpm-build");
-parts.push(`=== FRONTEND (pnpm build) exit=${fe.code} ===\n${fe.out}`);
+pushToBranch(
+  "diag-2-frontend.txt",
+  `frontend exit=${fe.code}\n${fe.out}`,
+);
 if (fe.code !== 0) ok = false;
 
-let cargoDone = false;
+// 3) cargo release build
+let cargoCode = 1;
+let cargoOut = "skipped (frontend failed)";
 if (ok) {
   const cb = run("cargo", ["build", "--release"], "src-tauri", "cargo-build");
-  cargoDone = cb.code === 0;
-  parts.push(
-    `=== CARGO BUILD --release exit=${cb.code} ===\n${cb.out}`,
-  );
-  if (cb.code !== 0) ok = false;
+  cargoCode = cb.code;
+  cargoOut = cb.out;
+  if (cargoCode !== 0) ok = false;
 }
+pushToBranch("diag-3-cargo.txt", `cargo exit=${cargoCode}\n${cargoOut}`);
 
-const stamp = new Date().toISOString();
-const payload =
-  `CI-PRECARGO ${stamp} ok=${ok} cargoDone=${cargoDone}\n` +
-  `repo=${process.env.GITHUB_REPOSITORY || "?"} run=${process.env.GITHUB_RUN_ID || "?"} sha=${process.env.GITHUB_SHA || "?"}\n` +
-  parts.join("\n\n");
-
-// 1) VPS fallback
+const payload = `CI-PRECARGO ${stamp} ok=${ok}\n\nfrontend:\n${fe.out}\n\ncargo:\n${cargoOut}`;
 const posted = await post(payload);
 
-// 2) publish into the repo (diag-logs branch) using persisted checkout creds
-let pushed = false;
-try {
-  writeFileSync("build-diag.log", payload);
-  run("git", ["config", "user.email", "ci-diag@parslauncher.local"], process.cwd(), "git-cfg");
-  run("git", ["config", "user.name", "ci-diag-bot"], process.cwd(), "git-cfg");
-  run("git", ["add", "build-diag.log"], process.cwd(), "git-add");
-  run("git", ["commit", "-m", `ci: diag log ${stamp} [skip ci]`], process.cwd(), "git-commit");
-  const pushRes = run(
-    "git",
-    ["push", "origin", "HEAD:refs/heads/diag-logs", "--force"],
-    process.cwd(),
-    "git-push",
-  );
-  pushed = pushRes.code === 0;
-  if (!pushed) {
-    console.log("git push output:", pushRes.out.slice(-500));
-  }
-} catch (e) {
-  console.log(`git publish failed: ${e}`);
-}
-
 console.log(
-  `precargo ok=${ok} cargoDone=${cargoDone} vpsPosted=${posted} gitPushed=${pushed} bytes=${payload.length}`,
+  `precargo ok=${ok} vpsPosted=${posted} bytes=${payload.length}`,
 );
 
 if (!ok) {
