@@ -88,14 +88,6 @@ if ($webSetupOk -and (Test-Path $webSetupExe)) {
     Write-Output "WebSetup skipped — NSIS installer remains the primary artifact."
 }
 
-if ($CopyToDesktop) {
-    $desktop = [Environment]::GetFolderPath("Desktop")
-    Write-Output "Copying releases to Desktop: $desktop"
-    Copy-Item -LiteralPath $out -Destination (Join-Path $desktop "Pars Launcher WebSetup.exe") -Force
-    Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $desktop "Pars Launcher.exe") -Force
-    Write-Output "Copied 'Pars Launcher WebSetup.exe' and 'Pars Launcher.exe' to Desktop."
-}
-
 # ---- Publish build outputs to the dist branch (CI only) ----
 # Runs even when WebSetup failed: the NSIS installer + launcher exe are the
 # canonical artifacts and must always land on the dist branch.
@@ -134,3 +126,10 @@ if ($env:GITHUB_ACTIONS -eq "true") {
         Write-Output "dist publish skipped: $_"
     }
 }
+
+# Always exit 0 — the NSIS installer is the primary artifact and the CI
+# pipeline must reach Collect outputs / Upload artifacts even when the
+# optional WebSetup build or the dist push failed. Without this, a stale
+# non-zero $LASTEXITCODE from the last native command (git/cargo) would
+# fail the whole step.
+exit 0
