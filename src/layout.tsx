@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Square, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Outlet } from "react-router";
+import { toast } from "sonner";
 import { DownloadsListener } from "./components/blocks/downloads/downloads-listener";
 import { ParsUpdateListener } from "./components/pars/update-listener";
 import { StartupUpdater } from "./components/blocks/updater/startup-updater";
@@ -17,7 +18,56 @@ import { Toaster } from "./components/ui/sonner";
 import { useBackend, useBackendMutation } from "./hooks/use-backend";
 import { queryClient } from "./lib/query-client";
 
+import {
+  listenSakuraDing,
+  listenSakuraStatus,
+  playDing,
+} from "./lib/sakura";
 import { useLocale } from "./stores/locale";
+
+/**
+ * SakuraDingListener — global listener for Sakura session events:
+ * plays the mention ding and surfaces reconnect status as toasts.
+ * (Sakura-style feature rebuilt for Pars Launcher — original code.)
+ */
+function SakuraDingListener() {
+  const { locale } = useLocale();
+  const isFa = locale === "fa";
+
+  useEffect(() => {
+    const unlistenDing = listenSakuraDing(() => playDing());
+    const unlistenStatus = listenSakuraStatus((status) => {
+      if (status.state.startsWith("reconnect-wait")) {
+        toast.info(
+          isFa
+            ? `قطع شدی — تلاش ${status.attempt} برای وصل دوباره به مدوریا...`
+            : `Disconnected — reconnect attempt ${status.attempt}...`,
+        );
+      } else if (
+        status.state.startsWith("relaunch-") &&
+        !status.state.startsWith("relaunch-failed")
+      ) {
+        toast.success(
+          isFa
+            ? "سرور اومد بالا — دارم برمی‌گردونمت داخل بازی"
+            : "Server is back — relaunching...",
+        );
+      } else if (status.state === "gave-up") {
+        toast.error(
+          isFa
+            ? "وصل دوباره نشد — سرور پایین نیومد"
+            : "Reconnect failed — server did not come back",
+        );
+      }
+    });
+    return () => {
+      unlistenDing.then((fn) => fn());
+      unlistenStatus.then((fn) => fn());
+    };
+  }, [isFa]);
+
+  return null;
+}
 
 /**
  * OuterLayout — installs all the React context providers (Theme,
@@ -107,6 +157,7 @@ function InnerLayout() {
       <AuthModal />
       <ParsUpdateListener />
       <DownloadsListener />
+      <SakuraDingListener />
 
       {/* ── Top bar ──────────────────────────────────────────────── */}
       <header

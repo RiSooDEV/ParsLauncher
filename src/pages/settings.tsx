@@ -10,6 +10,7 @@ import { ConsoleViewer } from "@/components/blocks/console/console-viewer";
 import { GameOptions } from "@/components/blocks/settings/game-options";
 import { LauncherSettings } from "@/components/blocks/settings/launcher-settings";
 import { MirrorSettings } from "@/components/blocks/settings/mirror-settings";
+import { SakuraSettings } from "@/components/blocks/settings/sakura-settings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConsoleProvider } from "@/context/console-context";
 
@@ -22,6 +23,7 @@ export default function Settings() {
           { icon: Settings01Icon, id: "launcher", label: "Launcher Settings" },
           { icon: GameController01Icon, id: "game", label: "Game Options" },
           { icon: Download02Icon, id: "mirror", label: "Mirrors" },
+          { icon: Settings01Icon, id: "sakura", label: "Sakura Features" },
           { icon: ConsoleIcon, id: "console", label: "Console" },
         ].map((tab) => (
           <TabsTrigger className="flex-1 gap-2 px-4" key={tab.id} value={tab.id}>
@@ -43,6 +45,10 @@ export default function Settings() {
 
         <TabsContent value="mirror">
           <MirrorSettings />
+        </TabsContent>
+
+        <TabsContent value="sakura">
+          <SakuraSettings />
         </TabsContent>
 
         <TabsContent className="h-full" value="console">
