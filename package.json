@@ -9,7 +9,7 @@
     "dev": "vite",
     "fix": "ultracite fix",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "node tauri-wrap.cjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.3.0",
