@@ -23,7 +23,7 @@ export default function Settings() {
           { icon: Settings01Icon, id: "launcher", label: "Launcher Settings" },
           { icon: GameController01Icon, id: "game", label: "Game Options" },
           { icon: Download02Icon, id: "mirror", label: "Mirrors" },
-          { icon: Settings01Icon, id: "sakura", label: "Sakura Features" },
+          { icon: Settings01Icon, id: "sakura", label: "Pars Client" },
           { icon: ConsoleIcon, id: "console", label: "Console" },
         ].map((tab) => (
           <TabsTrigger className="flex-1 gap-2 px-4" key={tab.id} value={tab.id}>
