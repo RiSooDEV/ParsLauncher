@@ -10,7 +10,6 @@ import {
   MapPin,
   Music2,
   Play,
-  Save,
   Server,
   Square,
   X,
@@ -25,6 +24,7 @@ import {
   SAKURA_DEFAULT_CONFIG,
   SAKURA_DEFAULT_PORT,
   SAKURA_DEFAULT_SERVER,
+  SAKURA_MOD_DEPENDENCIES,
   sakuraBuildChunkDatapack,
   sakuraGetConfig,
   sakuraSetConfig,
@@ -50,6 +50,13 @@ interface ModrinthVersionLite {
   id: string;
   loaders: string[] | null;
   versionNumber: string | null;
+  versionType: string | null;
+}
+
+/** Mirrors Rust `ModInfo` (get_backpack_items). */
+interface ModInfoLite {
+  name: string;
+  path: string;
 }
 
 /** Mirrors Rust `ServerStatusPayload` (servers_ping). */
@@ -63,32 +70,9 @@ interface ServerStatusLite {
 
 type InstallState = "idle" | "running" | "done";
 
-const STORAGE_KEY = "pars-sakura-selection";
+const SPAWN_AREA = { x1: -8, x2: 7, z1: -8, z2: 7 };
 
-const DEFAULT_SELECTED = new Set<string>([
-  "fabric-api",
-  "sodium",
-  "just-zoom",
-  "freecam",
-  "xaeros-minimap",
-  "xaeros-world-map",
-  "customskinloader",
-  "capes",
-  "wavey-capes",
-  "3dskinlayers",
-  "krypton",
-  "ferrite-core",
-  "modmenu",
-  "appleskin",
-  "gamma-utils",
-  "chat-heads",
-  "ping-wheel",
-  "craftpresence",
-  "autoreconnect",
-  "lambdynamiclights",
-]);
-
-/** Falling sakura petals — pure CSS, decorative only. */
+/** Falling petals — pure CSS, decorative only. */
 function Petals() {
   const petals = useMemo(
     () =>
@@ -136,54 +120,6 @@ function Petals() {
   );
 }
 
-/** Cherry-styled toggle row. */
-function ToggleRow({
-  checked,
-  hint,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  hint?: string;
-  label: string;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <button
-      className={cn(
-        "flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-start transition-colors",
-        checked
-          ? "border-rose-400/40 bg-rose-500/10"
-          : "border-border/40 bg-secondary/30 hover:border-border/60",
-      )}
-      onClick={() => onChange(!checked)}
-      type="button"
-    >
-      <span>
-        <span className="block font-bold text-sm">{label}</span>
-        {hint ? (
-          <span className="block font-medium text-[11px] text-muted-foreground">
-            {hint}
-          </span>
-        ) : null}
-      </span>
-      <span
-        className={cn(
-          "flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors",
-          checked ? "bg-rose-500" : "bg-secondary",
-        )}
-      >
-        <span
-          className={cn(
-            "size-5 rounded-full bg-white shadow transition-transform",
-            checked ? "translate-x-5" : "translate-x-0",
-          )}
-        />
-      </span>
-    </button>
-  );
-}
-
 /** Small labeled numeric input. */
 function NumField({
   label,
@@ -211,10 +147,6 @@ function NumField({
 export default function SakuraPage() {
   const { t } = useTranslation();
 
-  /* ── config ── */
-  const [cfg, setCfg] = useState<SakuraConfig | null>(null);
-  const [saving, setSaving] = useState(false);
-
   /* ── live session status ── */
   const [status, setStatus] = useState<SakuraSessionInfo | null>(null);
 
@@ -230,20 +162,11 @@ export default function SakuraPage() {
   const [building, setBuilding] = useState(false);
   const [datapackPath, setDatapackPath] = useState("");
 
-  /* ── bundle ── */
+  /* ── one-click install ── */
   const [instances, setInstances] = useState<InstanceSummaryLite[]>([]);
   const [instanceId, setInstanceId] = useState("");
-  const [selected, setSelected] = useState<Set<string>>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return new Set(JSON.parse(raw) as string[]);
-    } catch {
-      /* ignore */
-    }
-    return new Set(DEFAULT_SELECTED);
-  });
   const [installState, setInstallState] = useState<InstallState>("idle");
-  const [progress, setProgress] = useState({ current: "", done: 0, total: 0 });
+  const [progress, setProgress] = useState({ label: "", done: 0, total: 0 });
   const [results, setResults] = useState<{ failed: string[]; ok: string[]; skipped: string[] }>({
     failed: [],
     ok: [],
@@ -251,16 +174,9 @@ export default function SakuraPage() {
   });
   const cancelRef = useRef(false);
 
-  /* load config + status + instances + installed versions */
+  /* load instances + installed versions */
   useEffect(() => {
     let alive = true;
-    sakuraGetConfig()
-      .then((c) => {
-        if (alive) setCfg({ ...SAKURA_DEFAULT_CONFIG, ...c });
-      })
-      .catch(() => {
-        if (alive) setCfg({ ...SAKURA_DEFAULT_CONFIG });
-      });
     invoke<InstanceSummaryLite[]>("list_instances")
       .then((list) => {
         if (!alive) return;
@@ -282,7 +198,7 @@ export default function SakuraPage() {
     };
   }, []);
 
-  /* poll sakura session status */
+  /* poll session status */
   useEffect(() => {
     let alive = true;
     const tick = () => {
@@ -300,7 +216,7 @@ export default function SakuraPage() {
     };
   }, []);
 
-  /* ping MethoriaCraft */
+  /* ping the server */
   const doPing = useCallback(() => {
     setPinging(true);
     invoke<ServerStatusLite>("servers_ping", {
@@ -318,27 +234,9 @@ export default function SakuraPage() {
     return () => window.clearInterval(id);
   }, [doPing]);
 
-  const persistSelection = (next: Set<string>) => {
-    setSelected(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(next)));
-    } catch {
-      /* ignore */
-    }
-  };
-
-  const saveConfig = () => {
-    if (!cfg) return;
-    setSaving(true);
-    sakuraSetConfig(cfg)
-      .then(() => toast.success(t("sakura_saved", "تنظیمات ساکورا ذخیره شد")))
-      .catch(() => toast.error(t("sakura_save_failed", "ذخیره نشد")))
-      .finally(() => setSaving(false));
-  };
-
   const quickJoin = () => {
     if (!selectedVersion) {
-      toast.error(t("sakura_pick_version", "اول یه نسخه نصب کن"));
+      toast.error(t("pars_pick_version", "اول یه نسخه نصب کن"));
       return;
     }
     setJoining(true);
@@ -347,12 +245,10 @@ export default function SakuraPage() {
       directConnect: { server: SAKURA_DEFAULT_SERVER, port: SAKURA_DEFAULT_PORT },
     })
       .then(() => {
-        toast.success(
-          t("sakura_joining", "دارم وصل می‌کنم به مدوریا — ساکورا نگهبانه"),
-        );
+        toast.success(t("pars_joining", "وصل شدی! صدای تگ و وصل‌دوباره فعاله"));
       })
       .catch(() => {
-        toast.error(t("sakura_join_failed", "اجرا نشد — پروفایل یا نسخه رو چک کن"));
+        toast.error(t("pars_join_failed", "اجرا نشد — پروفایل یا نسخه رو چک کن"));
       })
       .finally(() => setJoining(false));
   };
@@ -363,26 +259,27 @@ export default function SakuraPage() {
     const z1 = Math.round(Number(coords.z1));
     const z2 = Math.round(Number(coords.z2));
     if (![x1, x2, z1, z2].every(Number.isFinite)) {
-      toast.error(t("sakura_bad_coords", "مختصات عددی نیست"));
+      toast.error(t("pars_bad_coords", "مختصات عددی نیست"));
       return;
     }
     setBuilding(true);
     sakuraBuildChunkDatapack({ x1, x2, z1, z2 })
       .then((path) => {
         setDatapackPath(path);
-        toast.success(t("sakura_datapack_ok", "دیتاپک چانک‌لود ساخته شد"));
+        toast.success(t("pars_datapack_ok", "دیتاپک چانک‌لود ساخته شد"));
       })
-      .catch(() => toast.error(t("sakura_datapack_fail", "ساخت دیتاپک شکست خورد")))
+      .catch(() => toast.error(t("pars_datapack_fail", "ساخت دیتاپک شکست خورد")))
       .finally(() => setBuilding(false));
   };
 
-  const installBundle = async () => {
+  /** ONE button — enables every feature and installs the full mod pack. */
+  const installEverything = async () => {
     if (installState === "running") {
       cancelRef.current = true;
       return;
     }
     if (!instanceId) {
-      toast.error(t("sakura_pick_instance", "یه نسخه Fabric انتخاب کن"));
+      toast.error(t("pars_pick_instance", "اول یه نسخه Fabric نصب کن (از تب Downloads)"));
       return;
     }
     const instance = instances.find((i) => i.id === instanceId);
@@ -390,69 +287,124 @@ export default function SakuraPage() {
     if (instance.loader !== "fabric") {
       toast.error(
         t(
-          "sakura_needs_fabric",
-          "پک ساکورا مخصوص نسخه‌های Fabric هست — از کتابخانه یه نسخه Fabric نصب کن",
+          "pars_needs_fabric",
+          "پک قابلیت‌ها مخصوص نسخه‌های Fabric هست — از تب Downloads یه نسخه با Fabric نصب کن",
         ),
       );
       return;
     }
-    const slugs = SAKURA_CURATED_MODS.filter((m) => selected.has(m.slug)).map(
-      (m) => m.slug,
-    );
-    if (slugs.length === 0) return;
     cancelRef.current = false;
     setInstallState("running");
     setResults({ failed: [], ok: [], skipped: [] });
-    const ok: string[] = [];
+    setProgress({ label: "روشن‌کردن صدا تگ و وصل‌دوباره", done: 0, total: 3 });
     const skipped: string[] = [];
     const failed: string[] = [];
-    let done = 0;
-    for (const slug of slugs) {
-      if (cancelRef.current) break;
-      setProgress({ current: slug, done, total: slugs.length });
+    const ok: string[] = [];
+
+    try {
+      // 1) Turn every runtime feature ON.
+      const cfg = await sakuraGetConfig().catch(() => ({ ...SAKURA_DEFAULT_CONFIG }));
+      await sakuraSetConfig({
+        ...SAKURA_DEFAULT_CONFIG,
+        ...cfg,
+        dingEnabled: true,
+        reconnectEnabled: true,
+      });
+      setProgress({ label: "ساخت دیتاپک چانک‌لود اسپاون", done: 1, total: 3 });
+      await sakuraBuildChunkDatapack(SPAWN_AREA).catch(() => undefined);
+
+      // 2) Remove stale mods — old jars from other versions are the #1
+      // crash cause ("incompatible mods").
+      setProgress({ label: "پاک‌کردن مودهای قدیمی ناسازگار", done: 2, total: 3 });
       try {
-        let candidates = await invoke<ModrinthVersionLite[]>(
-          "modrinth_get_project_versions",
-          { gameVersion: instance.gameVersion, loader: "fabric", projectId: slug },
-        ).catch(() => []);
-        if (candidates.length === 0) {
-          // retry without the loader facet, then match manually
-          candidates = await invoke<ModrinthVersionLite[]>(
-            "modrinth_get_project_versions",
-            { gameVersion: instance.gameVersion, loader: "", projectId: slug },
-          ).catch(() => []);
+        const old = await invoke<ModInfoLite[]>("get_backpack_items", {
+          category: "mods",
+          versionId: instanceId,
+        });
+        for (const item of old) {
+          await invoke<void>("delete_backpack_item", { item }).catch(() => undefined);
         }
-        const best =
-          candidates.find((v) =>
-            (v.loaders ?? []).some((l) => l.toLowerCase() === "fabric"),
-          ) ?? candidates[0];
-        if (!best) {
-          skipped.push(slug);
-        } else {
-          await invoke<string>("modrinth_download_item", {
-            category: "mods",
-            instanceId,
-            versionId: best.id,
-          });
-          ok.push(slug);
+        if (old.length > 0) {
+          skipped.push(`${old.length} مود قدیمی پاک شد`);
         }
       } catch {
-        failed.push(slug);
+        // listing failed — keep going
       }
-      done += 1;
+
+      // 3) Install the full curated pack: only stable releases built for
+      // THIS exact game version; dependency-aware ordering.
+      const total = SAKURA_CURATED_MODS.length;
+      const installedOk = new Set<string>();
+      let n = 0;
+      for (const mod of SAKURA_CURATED_MODS) {
+        if (cancelRef.current) break;
+        n += 1;
+        setProgress({ label: `${mod.name} — نصب پک پارس کلاینت`, done: n, total });
+        const deps = SAKURA_MOD_DEPENDENCIES[mod.slug] ?? [];
+        if (deps.some((d) => !installedOk.has(d))) {
+          skipped.push(`${mod.name} (نیاز به ${deps.join("، ")})`);
+          continue;
+        }
+        try {
+          let candidates = await invoke<ModrinthVersionLite[]>(
+            "modrinth_get_project_versions",
+            {
+              gameVersion: instance.gameVersion,
+              loader: "fabric",
+              projectId: mod.slug,
+            },
+          ).catch(() => []);
+          if (candidates.length === 0) {
+            // retry without the loader facet, then match manually
+            candidates = await invoke<ModrinthVersionLite[]>(
+              "modrinth_get_project_versions",
+              { gameVersion: instance.gameVersion, loader: "", projectId: mod.slug },
+            ).catch(() => []);
+          }
+          // STRICT: only stable releases for this exact game version.
+          const best = candidates.find(
+            (v) =>
+              v.versionType === "release" &&
+              (v.gameVersions ?? []).includes(instance.gameVersion) &&
+              (v.loaders ?? []).some((l) => l.toLowerCase() === "fabric"),
+          );
+          if (!best) {
+            failed.push(
+              `${mod.name} (برای ${instance.gameVersion} نسخهٔ پایدار نداره)`,
+            );
+          } else {
+            await invoke<string>("modrinth_download_item", {
+              category: "mods",
+              instanceId,
+              versionId: best.id,
+            });
+            installedOk.add(mod.slug);
+            ok.push(mod.name);
+          }
+        } catch {
+          failed.push(mod.name);
+        }
+      }
+    } finally {
+      setProgress({ label: "", done: 0, total: 0 });
+      setInstallState("done");
     }
-    setResults({ failed, ok, skipped });
-    setProgress({ current: "", done, total: slugs.length });
-    setInstallState("done");
-    if (failed.length === 0 && skipped.length === 0) {
-      toast.success(t("sakura_bundle_done", "پک ساکورا کامل نصب شد — خفن!"));
+
+    if (ok.length > 0) {
+      toast.success("همه‌ی قابلیت‌ها نصب شد!", {
+        description:
+          `${ok.length} مود نصب شد — دفعه بعد که بازی رو باز کنی همه چیز فعاله. ` +
+          `فونت فارسی داخل بازی هم خودکار فعاله.` +
+          (failed.length ? `\nاین‌ها نصب نشدن: ${failed.join("، ")}` : "") +
+          (skipped.length ? `\n${skipped.join(" — ")}` : ""),
+        duration: 12000,
+      });
+    } else if (failed.length > 0) {
+      toast.error("هیچ مودی نصب نشد — اتصال اینترنت یا نسخه رو چک کن", {
+        description: failed.join("، "),
+      });
     } else {
-      toast.warning(
-        t(
-          "sakura_bundle_partial",
-          `${ok.length} تا نصب شد، ${skipped.length} برای این ورژن نبود، ${failed.length} خطا خورد`,
-        ),
-      );
+      toast.success("قابلیت‌ها روشن شدن و دیتاپک چانک‌لود ساخته شد");
     }
   };
 
@@ -482,16 +434,23 @@ export default function SakuraPage() {
 
   const stateText =
     status === null
-      ? t("sakura_state_idle", "فعلاً خاموش — با زدن Play فعال می‌شه")
+      ? t("pars_state_idle", "فعلاً خاموش — با زدن Play یا «وصل شو» فعال می‌شه")
       : status.state === "watching"
-        ? t("sakura_state_watching", "نگهبانی فعاله — چت و اتصال زیر نظر")
+        ? t("pars_state_watching", "نگهبان فعاله — چت و اتصال زیر نظره")
         : status.state.startsWith("reconnect-wait")
-          ? t("sakura_state_wait", `تلاش ${status.attempt} برای وصل دوباره...`)
+          ? t("pars_state_wait", `تلاش ${status.attempt} برای وصل دوباره...`)
           : status.state.startsWith("relaunch")
-            ? t("sakura_state_relaunch", "دارم دوباره اجراش می‌کنم...")
+            ? t("pars_state_relaunch", "دارم دوباره اجراش می‌کنم...")
             : status.state === "closed"
-              ? t("sakura_state_closed", "بازی بسته شد")
+              ? t("pars_state_closed", "بازی بسته شد")
               : status.state;
+
+  const installLabel =
+    installState === "running"
+      ? progress.label
+        ? `${progress.label}… ${progress.done}/${progress.total}`
+        : "در حال نصب..."
+      : "نصب همه‌ی قابلیت‌ها (یک کلیک)";
 
   return (
     <div className="relative flex h-full flex-col gap-4">
@@ -505,15 +464,15 @@ export default function SakuraPage() {
           </div>
           <div>
             <div className="flex items-center gap-2 font-black text-lg leading-tight">
-              {t("sakura_title", "ساکورا سنتر")}
+              {t("pars_title", "پارس سنتر")}
               <span className="rounded-full border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 font-bold text-[10px] text-rose-300">
-                v3.0.0
+                v3.1.0
               </span>
             </div>
             <div className="font-medium text-[11px] text-muted-foreground">
               {t(
-                "sakura_subtitle",
-                "همه قابلیت‌های ساکورا — اینجا داخل پارس لانچر، بدون هیچ کد بیگانه",
+                "pars_subtitle",
+                "همه‌ی قابلیت‌های ویژه با یک کلیک — صدا تگ، وصل‌دوباره، چانک‌لود، پک مودها و فونت فارسی",
               )}
             </div>
           </div>
@@ -529,12 +488,121 @@ export default function SakuraPage() {
       </div>
 
       <div className="relative z-10 grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto pb-2 xl:grid-cols-2">
+        {/* ── one-click install ── */}
+        <section className="rounded-2xl border border-emerald-400/30 bg-emerald-500/5 p-4 xl:col-span-2">
+          <div className="mb-2 flex items-center gap-2">
+            <Download className="size-4 text-emerald-300" />
+            <h2 className="font-black text-sm">
+              {t("pars_install_title", "نصب همه‌ی قابلیت‌ها")}
+            </h2>
+            <span className="font-medium text-[11px] text-muted-foreground">
+              {SAKURA_CURATED_MODS.length} مود متن‌باز + صدا تگ + وصل‌دوباره +
+              چانک‌لود + فونت فارسی — همه با یک کلیک
+            </span>
+          </div>
+          <p className="mb-3 font-medium text-[11px] leading-5 text-muted-foreground">
+            {t(
+              "pars_install_hint",
+              "مودهای قدیمی ناسازگار خودکار پاک می‌شن و فقط نسخه‌های پایدارِ سازگار با نسخهٔ بازی‌ات نصب می‌شن — دیگه بازی کرش نمی‌کنه.",
+            )}
+          </p>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex min-w-56 flex-col gap-1">
+              <span className="font-semibold text-[11px] text-muted-foreground">
+                {t("pars_target_instance", "نسخه مقصد (باید Fabric باشه)")}
+              </span>
+              <select
+                className="h-9 rounded-xl border border-border/50 bg-secondary/40 px-2 font-semibold text-sm outline-none"
+                onChange={(e) => setInstanceId(e.target.value)}
+                value={instanceId}
+              >
+                {instances.length === 0 ? (
+                  <option value="">{t("pars_no_instances", "نسخه‌ای نداری")}</option>
+                ) : null}
+                {instances.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.displayName} — {i.gameVersion} ({i.loader})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border/50 bg-secondary/40 px-3 font-bold text-sm text-muted-foreground transition-colors hover:text-foreground"
+              onClick={openModsFolder}
+              type="button"
+            >
+              <FolderOpen className="size-4" />
+              {t("pars_open_mods", "پوشه مودها")}
+            </button>
+            <button
+              className={cn(
+                "flex h-11 min-w-64 items-center justify-center gap-2 rounded-xl px-5 font-black text-base text-white shadow-lg shadow-emerald-900/30 transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                installState === "running"
+                  ? "bg-amber-500 hover:bg-amber-400"
+                  : "bg-emerald-600 hover:bg-emerald-500",
+              )}
+              disabled={installState === "running" && instances.length === 0}
+              onClick={() => void installEverything()}
+              type="button"
+            >
+              {installState === "running" ? (
+                <X className="size-4" />
+              ) : (
+                <Check className="size-5" />
+              )}
+              {installLabel}
+            </button>
+          </div>
+
+          {installState !== "idle" ? (
+            <div className="mt-3 rounded-xl border border-border/30 bg-secondary/20 p-3">
+              <div className="mb-1.5 flex items-center justify-between font-semibold text-[11px]">
+                <span>{progress.label || (installState === "done" ? "تمام شد" : "…")}</span>
+                <span className="text-muted-foreground tabular-nums">
+                  {progress.total > 0 ? `${progress.done}/${progress.total}` : ""}
+                </span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-secondary/60">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 transition-all"
+                  style={{
+                    width: `${
+                      progress.total > 0
+                        ? Math.max(4, (progress.done / progress.total) * 100)
+                        : installState === "done"
+                          ? 100
+                          : 4
+                    }%`,
+                  }}
+                />
+              </div>
+              {installState === "done" ? (
+                <div className="mt-2 flex flex-wrap gap-3 font-medium text-[10px]">
+                  <span className="text-emerald-400">
+                    {results.ok.length} مود نصب شد
+                  </span>
+                  {results.skipped.length > 0 ? (
+                    <span className="text-amber-400">
+                      {results.skipped.length} مورد پاک/رد شد
+                    </span>
+                  ) : null}
+                  {results.failed.length > 0 ? (
+                    <span className="text-rose-400">
+                      {results.failed.length} خطا — دوباره امتحان کن
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+
         {/* ── quick join ── */}
         <section className="rounded-2xl border border-border/40 bg-secondary/20 p-4">
           <div className="mb-3 flex items-center gap-2">
             <Server className="size-4 text-rose-300" />
             <h2 className="font-black text-sm">
-              {t("sakura_quick_join", "ورود سریع به مدوریا")}
+              {t("pars_quick_join", "ورود سریع به سرور")}
             </h2>
             <span className="ms-auto flex items-center gap-1.5 font-semibold text-[10px] text-muted-foreground tabular-nums">
               {pinging ? (
@@ -542,13 +610,13 @@ export default function SakuraPage() {
               ) : null}
               {ping
                 ? `${ping.players_online}/${ping.players_max} — ${ping.latency_ms}ms`
-                : t("sakura_server_off", "سرور در دسترس نیست")}
+                : t("pars_server_off", "سرور در دسترس نیست")}
             </span>
           </div>
           <div className="grid gap-2 sm:grid-cols-3">
             <label className="flex flex-col gap-1 sm:col-span-2">
               <span className="font-semibold text-[11px] text-muted-foreground">
-                {t("sakura_version", "نسخه نصب‌شده")}
+                {t("pars_version", "نسخه نصب‌شده")}
               </span>
               <select
                 className="h-9 rounded-xl border border-border/50 bg-secondary/40 px-2 font-semibold text-sm outline-none"
@@ -556,7 +624,7 @@ export default function SakuraPage() {
                 value={selectedVersion}
               >
                 {versions.length === 0 ? (
-                  <option value="">{t("sakura_no_versions", "نسخه‌ای نصب نیست")}</option>
+                  <option value="">{t("pars_no_versions", "نسخه‌ای نصب نیست")}</option>
                 ) : null}
                 {versions.map((v) => (
                   <option key={v} value={v}>
@@ -576,23 +644,23 @@ export default function SakuraPage() {
               ) : (
                 <Play className="size-4" />
               )}
-              {t("sakura_join", "وصل شو")}
+              {t("pars_join", "وصل شو")}
             </button>
           </div>
           <div className="mt-2 rounded-xl border border-border/30 bg-secondary/20 px-3 py-2 font-medium text-[10px] text-muted-foreground">
             {t(
-              "sakura_guard_hint",
-              "وقتی داخل بازی باشی، ساکورا اتومات چت رو می‌پايه: هر کی اسمت رو بگه دینگ می‌خوری؛ کیک/قطعی هم بیاد خودت رو برمی‌گردونه داخل سرور.",
+              "pars_guard_hint",
+              "وقتی داخل بازی باشی، لانچر چت رو زیر نظر می‌گیره: هر کی تگت کنه صدای دینگ می‌ده؛ کیک یا قطعی اینترنت هم بیاد خودت رو دوباره داخل سرور برمی‌گردونه.",
             )}
           </div>
         </section>
 
-        {/* ── session settings ── */}
+        {/* ── session status ── */}
         <section className="rounded-2xl border border-border/40 bg-secondary/20 p-4">
           <div className="mb-3 flex items-center gap-2">
             <BellRing className="size-4 text-rose-300" />
             <h2 className="font-black text-sm">
-              {t("sakura_session_title", "نگهبان ساکورا")}
+              {t("pars_session_title", "نگهبان بازی")}
             </h2>
             <button
               className="ms-auto flex items-center gap-1 rounded-lg border border-rose-400/40 bg-rose-500/10 px-2 py-1 font-bold text-[10px] text-rose-300 transition-colors hover:bg-rose-500/20"
@@ -600,71 +668,28 @@ export default function SakuraPage() {
               type="button"
             >
               <BellRing className="size-3" />
-              {t("sakura_test_ding", "تست دینگ")}
+              {t("pars_test_ding", "تست صدای تگ")}
             </button>
           </div>
-          {cfg ? (
-            <div className="flex flex-col gap-2">
-              <ToggleRow
-                checked={cfg.dingEnabled}
-                hint={t("sakura_ding_hint", "وقتی کسی اسمت رو توی چت بنویسه صدای دینگ بده")}
-                label={t("sakura_ding_label", "دینگ تگ اسم (@من)")}
-                onChange={(v) => setCfg({ ...cfg, dingEnabled: v })}
-              />
-              <ToggleRow
-                checked={cfg.reconnectEnabled}
-                hint={t("sakura_reconnect_hint", "بعد از کیک/قطعی خودش برمی‌گرده به مدوریا")}
-                label={t("sakura_reconnect_label", "وصل دوباره خودکار")}
-                onChange={(v) => setCfg({ ...cfg, reconnectEnabled: v })}
-              />
-              <div className="grid grid-cols-3 gap-2">
-                <NumField
-                  label={t("sakura_ding_cd", "فاصله دینگ (ثانیه)")}
-                  onChange={(v) => setCfg({ ...cfg, dingCooldownSecs: Number(v) || 1 })}
-                  value={String(cfg.dingCooldownSecs)}
-                />
-                <NumField
-                  label={t("sakura_reconnect_delay", "تاخیر وصل (ثانیه)")}
-                  onChange={(v) => setCfg({ ...cfg, reconnectDelaySecs: Number(v) || 2 })}
-                  value={String(cfg.reconnectDelaySecs)}
-                />
-                <NumField
-                  label={t("sakura_reconnect_tries", "حداکثر تلاش")}
-                  onChange={(v) => setCfg({ ...cfg, reconnectMaxTries: Number(v) || 1 })}
-                  value={String(cfg.reconnectMaxTries)}
-                />
-              </div>
-              <div className="flex gap-2">
-                <button
-                  className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary font-bold text-sm text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-                  disabled={saving}
-                  onClick={saveConfig}
-                  type="button"
-                >
-                  {saving ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Save className="size-4" />
-                  )}
-                  {t("sakura_save", "ذخیره تنظیمات")}
-                </button>
-                {status && status.state === "watching" ? (
-                  <button
-                    className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border/50 bg-secondary/40 px-3 font-bold text-sm text-muted-foreground transition-colors hover:text-foreground"
-                    onClick={() => sakuraStopSession().catch(() => undefined)}
-                    type="button"
-                  >
-                    <Square className="size-3.5" />
-                    {t("sakura_stop_short", "خاموش")}
-                  </button>
-                ) : null}
-              </div>
+          <div className="rounded-xl border border-border/30 bg-secondary/20 px-3 py-3 font-medium text-xs leading-6">
+            <div className={cn("font-bold", stateColor)}>{stateText}</div>
+            <div className="text-muted-foreground">
+              {t(
+                "pars_session_hint",
+                "این قابلیت‌ها با دکمهٔ «نصب همه‌ی قابلیت‌ها» یک‌جا فعال می‌شن؛ تنظیمات دقیق‌شون هم توی تب تنظیمات → پارس کلاینت هست.",
+              )}
             </div>
-          ) : (
-            <div className="animate-pulse font-semibold text-sm text-muted-foreground">
-              {t("sakura_loading_cfg", "داریم تنظیمات رو میاریم...")}
-            </div>
-          )}
+          </div>
+          {status && status.state === "watching" ? (
+            <button
+              className="mt-2 flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border/50 bg-secondary/40 px-3 font-bold text-sm text-muted-foreground transition-colors hover:text-foreground"
+              onClick={() => sakuraStopSession().catch(() => undefined)}
+              type="button"
+            >
+              <Square className="size-3.5" />
+              {t("pars_stop_short", "خاموش کردن نگهبان")}
+            </button>
+          ) : null}
         </section>
 
         {/* ── chunk load ── */}
@@ -672,13 +697,13 @@ export default function SakuraPage() {
           <div className="mb-3 flex items-center gap-2">
             <MapPin className="size-4 text-rose-300" />
             <h2 className="font-black text-sm">
-              {t("sakura_chunk_title", "چانک‌لود (Forceload)")}
+              {t("pars_chunk_title", "چانک‌لود (Forceload)")}
             </h2>
           </div>
           <p className="mb-2 font-medium text-[11px] text-muted-foreground">
             {t(
-              "sakura_chunk_hint",
-              "مختصات دو گوشه ناحیه رو بده تا یه دیتاپک بسازم که اون ناحیه همیشه لود بمونه — فکتوری/کاشتی روشن می‌مونه (روی سرور برای ادمین).",
+              "pars_chunk_hint",
+              "مختصات دو گوشهٔ ناحیه رو بده تا یه دیتاپک بسازم که اون ناحیه همیشه لود بمونه — فکتوری و ماشین‌هات خاموش نمی‌شن (روی سرور باید نصب شه).",
             )}
           </p>
           <div className="grid grid-cols-4 gap-2">
@@ -703,7 +728,7 @@ export default function SakuraPage() {
               ) : (
                 <MapPin className="size-4" />
               )}
-              {t("sakura_chunk_build", "ساخت دیتاپک")}
+              {t("pars_chunk_build", "ساخت دیتاپک")}
             </button>
             {datapackPath ? (
               <button
@@ -712,7 +737,7 @@ export default function SakuraPage() {
                 type="button"
               >
                 <FolderOpen className="size-4" />
-                {t("sakura_open_folder", "باز کردن پوشه")}
+                {t("pars_open_folder", "باز کردن پوشه")}
               </button>
             ) : null}
           </div>
@@ -728,13 +753,13 @@ export default function SakuraPage() {
           <div className="flex items-center gap-2">
             <Music2 className="size-4 text-rose-300" />
             <h2 className="font-black text-sm">
-              {t("sakura_music_title", "موزیک کلاسیک فارسی")}
+              {t("pars_music_title", "موزیک کلاسیک فارسی")}
             </h2>
           </div>
           <p className="my-2 font-medium text-[11px] text-muted-foreground">
             {t(
-              "sakura_music_hint",
-              "۱۹۰ آهنگ از هایده، ابی، شاپور، گوگوش، داریوش و... — پخش آنلاین از آرشیو عمومی، بدون ذخیره فایل روی سیستمت.",
+              "pars_music_hint",
+              "۱۹۰ آهنگ از هایده، ابی، شاپور، گوگوش، داریوش و... — پخش آنلاین از سرور خودمون (بدون تحریم و فیلتر)، با کلید M هم باز می‌شه.",
             )}
           </p>
           <Link
@@ -742,178 +767,15 @@ export default function SakuraPage() {
             to="/music"
           >
             <Music2 className="size-4" />
-            {t("sakura_music_open", "باز کردن پخش‌کننده")}
+            {t("pars_music_open", "باز کردن پخش‌کننده")}
           </Link>
-        </section>
-
-        {/* ── sakura bundle ── */}
-        <section className="rounded-2xl border border-rose-400/25 bg-secondary/20 p-4 xl:col-span-2">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <Download className="size-4 text-rose-300" />
-            <h2 className="font-black text-sm">
-              {t("sakura_bundle_title", "پک خفن ساکورا — ۳۴ مود متن‌باز")}
-            </h2>
-            <div className="ms-auto flex items-center gap-2">
-              <button
-                className="rounded-lg border border-border/50 bg-secondary/40 px-2 py-1 font-bold text-[10px] text-muted-foreground transition-colors hover:text-foreground"
-                onClick={() => persistSelection(new Set(SAKURA_CURATED_MODS.map((m) => m.slug)))}
-                type="button"
-              >
-                {t("sakura_select_all", "انتخاب همه")}
-              </button>
-              <button
-                className="rounded-lg border border-border/50 bg-secondary/40 px-2 py-1 font-bold text-[10px] text-muted-foreground transition-colors hover:text-foreground"
-                onClick={() => persistSelection(new Set())}
-                type="button"
-              >
-                {t("sakura_select_none", "هیچی")}
-              </button>
-              <button
-                className="rounded-lg border border-border/50 bg-secondary/40 px-2 py-1 font-bold text-[10px] text-muted-foreground transition-colors hover:text-foreground"
-                onClick={() => persistSelection(new Set(DEFAULT_SELECTED))}
-                type="button"
-              >
-                {t("sakura_select_default", "پیشنهادی")}
-              </button>
-            </div>
-          </div>
-
-          <div className="mb-3 flex flex-wrap items-end gap-2">
-            <label className="flex min-w-56 flex-col gap-1">
-              <span className="font-semibold text-[11px] text-muted-foreground">
-                {t("sakura_target_instance", "نسخه مقصد (باید Fabric باشه)")}
-              </span>
-              <select
-                className="h-9 rounded-xl border border-border/50 bg-secondary/40 px-2 font-semibold text-sm outline-none"
-                onChange={(e) => setInstanceId(e.target.value)}
-                value={instanceId}
-              >
-                {instances.length === 0 ? (
-                  <option value="">{t("sakura_no_instances", "نسخه‌ای نداری")}</option>
-                ) : null}
-                {instances.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.displayName} — {i.gameVersion} ({i.loader})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border/50 bg-secondary/40 px-3 font-bold text-sm text-muted-foreground transition-colors hover:text-foreground"
-              onClick={openModsFolder}
-              type="button"
-            >
-              <FolderOpen className="size-4" />
-              {t("sakura_open_mods", "پوشه مودها")}
-            </button>
-            <button
-              className={cn(
-                "flex h-9 items-center justify-center gap-1.5 rounded-xl px-4 font-bold text-sm text-white transition-colors disabled:opacity-50",
-                installState === "running"
-                  ? "bg-amber-500 hover:bg-amber-400"
-                  : "bg-rose-500 hover:bg-rose-400",
-              )}
-              disabled={instances.length === 0}
-              onClick={installBundle}
-              type="button"
-            >
-              {installState === "running" ? (
-                <X className="size-4" />
-              ) : (
-                <Download className="size-4" />
-              )}
-              {installState === "running"
-                ? t("sakura_bundle_stop", "لغو نصب")
-                : t("sakura_bundle_install", "نصب پک ساکورا")}
-            </button>
-          </div>
-
-          {installState !== "idle" ? (
-            <div className="mb-3 rounded-xl border border-border/30 bg-secondary/20 p-3">
-              <div className="mb-1.5 flex items-center justify-between font-semibold text-[11px]">
-                <span dir="ltr">{progress.current || "…"}</span>
-                <span className="text-muted-foreground tabular-nums">
-                  {progress.done}/{progress.total}
-                </span>
-              </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-secondary/60">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-rose-400 to-pink-400 transition-all"
-                  style={{
-                    width: `${progress.total > 0 ? (progress.done / progress.total) * 100 : 0}%`,
-                  }}
-                />
-              </div>
-              {installState === "done" ? (
-                <div className="mt-2 flex flex-wrap gap-3 font-medium text-[10px]">
-                  <span className="text-emerald-400">
-                    {results.ok.length} نصب شد
-                  </span>
-                  {results.skipped.length > 0 ? (
-                    <span className="text-amber-400">
-                      {results.skipped.length} برای این ورژن نبود
-                    </span>
-                  ) : null}
-                  {results.failed.length > 0 ? (
-                    <span className="text-rose-400">
-                      {results.failed.length} خطا — دوباره امتحان کن
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          <div className="grid max-h-72 grid-cols-1 gap-1.5 overflow-y-auto rounded-xl border border-border/30 bg-secondary/10 p-2 sm:grid-cols-2 lg:grid-cols-3">
-            {SAKURA_CURATED_MODS.map((m) => {
-              const on = selected.has(m.slug);
-              return (
-                <button
-                  className={cn(
-                    "flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-start transition-colors",
-                    on
-                      ? "border-rose-400/40 bg-rose-500/10"
-                      : "border-border/30 bg-secondary/20 hover:border-border/50",
-                  )}
-                  key={m.slug}
-                  onClick={() => {
-                    const next = new Set(selected);
-                    if (on) {
-                      next.delete(m.slug);
-                    } else {
-                      next.add(m.slug);
-                    }
-                    persistSelection(next);
-                  }}
-                  type="button"
-                >
-                  <span
-                    className={cn(
-                      "flex size-4 shrink-0 items-center justify-center rounded border",
-                      on
-                        ? "border-rose-400 bg-rose-500 text-white"
-                        : "border-border/60 text-transparent",
-                    )}
-                  >
-                    <Check className="size-3" />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate font-bold text-xs">{m.name}</span>
-                    <span className="block truncate font-medium text-[10px] text-muted-foreground">
-                      {m.desc}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
         </section>
       </div>
 
       <div className="relative z-10 shrink-0 text-center font-medium text-[10px] text-muted-foreground/60">
         {t(
-          "sakura_footer",
-          "معادل‌های متن‌باز قابلیت‌های Sakura Client — بازسازی اختصاصی برای Pars Launcher؛ هیچ کدی از کلاینت‌های دیگر استفاده نشده.",
+          "pars_footer",
+          "پارس سنتر — قابلیت‌های ویژهٔ پارس کلاینت با کد کاملاً اختصاصی؛ مودها متن‌باز و از Modrinth با فیلتر سازگاری نسخه نصب می‌شن.",
         )}
       </div>
     </div>
