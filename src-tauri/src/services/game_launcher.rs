@@ -190,8 +190,7 @@ pub async fn launch_game(
     // Old versions (<1.6) still need this legacy path for resources.
     let resources_directory = get_minecraft_directory()
         .join("resources")
-        .display()
-        .to_string();
+        .display().to_string();
 
     let libraries = version.get_libraries();
 
@@ -453,6 +452,15 @@ pub async fn launch_game(
         }
     }
 
+    // Persian RTL font pack (ParsFont): Minecraft's default font renders
+    // Persian text broken (disconnected letters). Ensure the Vazirmatn
+    // font pack exists in the instance and is enabled on every launch —
+    // chat, MOTD and server messages read correctly in Persian.
+    crate::services::persian_font::build_pack_for_instance(
+        Path::new(&game_directory),
+        &version_id,
+    );
+
     // Run ensure_instance_options AFTER skin injection so it acts as the final
     // sanitizer — guarantees narrator:0, joinedFirstServer:true, tutorialStep:none
     // even if the skin injection code created or modified options.txt above.
@@ -705,7 +713,7 @@ pub fn ensure_instance_options(instance_dir: &std::path::Path) {
 /// Map a Minecraft version ID (e.g. "1.21.4") to the resource pack format
 /// number that version expects. This ensures the ParsSkin resource pack
 /// is recognized as compatible and not moved to the "incompatible" list.
-fn version_to_pack_format(version: &str) -> u32 {
+pub fn version_to_pack_format(version: &str) -> u32 {
     let parts: Vec<&str> = version.split('.').collect();
     let major: u32 = parts.first().and_then(|s| s.parse().ok()).unwrap_or(1);
     let minor: u32 = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
