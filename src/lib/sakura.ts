@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 /**
- * Sakura-style features rebuilt for Pars Launcher (original code):
+ * Pars Client feature layer (original code):
  * mention ding, auto reconnect, chunk load + curated open-source mod bundle.
  */
 
@@ -37,8 +37,8 @@ export const SAKURA_DEFAULT_CONFIG: SakuraConfig = {
   reconnectMaxTries: 5,
 };
 
-/** Curated open-source Fabric mods (Modrinth) — free equivalents of
- *  Sakura Client features. All slugs verified against the Modrinth API. */
+/** Curated open-source Fabric mods (Modrinth) shipped with Pars Client.
+ *  All slugs verified against the Modrinth API. */
 export const SAKURA_CURATED_MODS: {
   slug: string;
   name: string;
@@ -65,6 +65,7 @@ export const SAKURA_CURATED_MODS: {
   { slug: "lambdynamiclights", name: "LambDynamicLights", desc: "مشعل دستت نور می‌ده" },
   { slug: "chunkanimator", name: "Chunk Animator", desc: "انیمیشن بالا اومدن چانک‌ها" },
   { slug: "itemphysic-lite", name: "ItemPhysic Lite", desc: "فیزیک واقعی آیتم‌های افتاده" },
+  { slug: "coroutil", name: "CoroUtil", desc: "کتابخانه‌ی لازم برای AmbientSounds" },
   { slug: "ambientsounds", name: "AmbientSounds", desc: "صدای محیط غنی‌تر" },
   { slug: "sodium-extra", name: "Sodium Extra", desc: "تنظیمات رندر بیشتر" },
   { slug: "capes", name: "Capes", desc: "شنل شخصی (سازگار OptiFine/LabyMod)" },
@@ -79,6 +80,17 @@ export const SAKURA_CURATED_MODS: {
   { slug: "litematica", name: "Litematica", desc: "بلوپرینت ساختمون" },
   { slug: "replaymod", name: "Replay Mod", desc: "ضبط و پخش دوباره بازی" },
 ];
+
+/**
+ * Hard dependencies between curated mods (Modrinth slugs). A mod is
+ * skipped when its dependency failed to install, so the game never ends
+ * up with half-installed pairs that crash at launch.
+ */
+export const SAKURA_MOD_DEPENDENCIES: Record<string, string[]> = {
+  iris: ["sodium"],
+  "sodium-extra": ["sodium"],
+  ambientsounds: ["coroutil"],
+};
 
 export function sakuraGetConfig(): Promise<SakuraConfig> {
   return invoke<SakuraConfig>("sakura_get_config");
