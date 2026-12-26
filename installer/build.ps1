@@ -89,38 +89,63 @@ if ($webSetupOk -and (Test-Path $webSetupExe)) {
 }
 
 # ---- Publish build outputs to the dist branch (CI only) ----
-# Runs even when WebSetup failed: the NSIS installer + launcher exe are the
-# canonical artifacts and must always land on the dist branch.
+# NOTE: the repo .gitignore excludes *.exe, so the copy step below uses
+# `git add -f` and a SEPARATE git worktree (never checking out dist inside
+# the build tree, which previously raced with the freshly built artifacts
+# and silently dropped them).
 if ($env:GITHUB_ACTIONS -eq "true") {
     try {
         Write-Output "Publishing build outputs to 'dist' branch..."
-        git config user.email "ci@parslauncher.local"
-        git config user.name "ci-dist-bot"
-        git fetch origin dist 2>$null
-        $distRef = git rev-parse --verify "origin/dist" 2>$null
-        if ($LASTEXITCODE -eq 0 -and $distRef) {
-            git checkout -B dist origin/dist | Out-Null
-        } else {
-            git checkout -B dist | Out-Null
-        }
         $nsisDir = Join-Path $root "src-tauri\target\release\bundle\nsis"
         $nsisSetup = Get-ChildItem $nsisDir -Filter "*-setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($nsisSetup) {
-            Copy-Item -LiteralPath $nsisSetup.FullName -Destination "Pars-Launcher-latest-x64-setup.exe" -Force
-            Copy-Item -LiteralPath $launcherExe -Destination "Pars-Launcher-latest.exe" -Force
-            if ($webSetupOk -and (Test-Path $out)) {
-                Copy-Item -LiteralPath $out -Destination "Pars-Launcher-WebSetup-latest.exe" -Force
-                Copy-Item -LiteralPath "$out.sha256" -Destination "Pars-Launcher-WebSetup-latest.exe.sha256" -Force
+        if (-not $nsisSetup) {
+            Write-Output "No NSIS setup exe found; dist publish skipped."
+        } else {
+            # Versioned + latest names (version parsed from the NSIS filename
+            # which Tauri names as "Pars Launcher_<version>_x64-setup.exe").
+            $ver = "0.0.0"
+            if ($nsisSetup.Name -match '_([0-9]+\.[0-9]+\.[0-9]+)_') {
+                $ver = $Matches[1]
             }
-            # Clean up old diagnostic scratch files if present
+            git config user.email "ci@parslauncher.local"
+            git config user.name "ci-dist-bot"
+            git fetch origin dist 2>$null
+            $distRef = git rev-parse --verify "origin/dist" 2>$null
+            if (-not ($LASTEXITCODE -eq 0 -and $distRef)) {
+                $distRef = (git rev-parse HEAD)
+            }
+            $wt = Join-Path $env:RUNNER_TEMP "dist-wt"
+            if (Test-Path $wt) {
+                git worktree remove --force $wt 2>$null | Out-Null
+            }
+            git worktree add --detach $wt $distRef | Out-Null
+            Copy-Item -LiteralPath $nsisSetup.FullName -Destination (Join-Path $wt "Pars-Launcher-latest-x64-setup.exe") -Force
+            Copy-Item -LiteralPath $nsisSetup.FullName -Destination (Join-Path $wt "Pars-Launcher-$ver-x64-setup.exe") -Force
+            Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $wt "Pars-Launcher-latest.exe") -Force
+            if ($webSetupOk -and (Test-Path $out)) {
+                Copy-Item -LiteralPath $out -Destination (Join-Path $wt "Pars-Launcher-WebSetup-latest.exe") -Force
+                Copy-Item -LiteralPath "$out.sha256" -Destination (Join-Path $wt "Pars-Launcher-WebSetup-latest.exe.sha256") -Force
+            }
+            # Clean up old diagnostic scratch files from previous runs
             Get-ChildItem -File -Filter "diag-*.txt" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
             Get-ChildItem -File -Filter "tauri-build-log*.txt" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-            git add -A
-            git commit -m "dist: Pars Launcher v3.0.0 Sakura build artifacts [skip ci]" | Out-Null
-            git push origin dist
-            Write-Output "dist branch updated with latest build artifacts."
-        } else {
-            Write-Output "No NSIS setup exe found; dist publish skipped."
+            Push-Location $wt
+            try {
+                git add -f "Pars-Launcher-latest-x64-setup.exe" "Pars-Launcher-$ver-x64-setup.exe" "Pars-Launcher-latest.exe" "Pars-Launcher-WebSetup-latest.exe" 2>$null
+                git commit -m "dist: Pars Launcher v$ver build artifacts [skip ci]" 2>$null | Out-Null
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Output "dist: nothing new to commit; pushing anyway."
+                }
+                git push origin "HEAD:dist"
+                if ($LASTEXITCODE -eq 0) {
+                    Write-Output "dist branch updated with v$ver build artifacts."
+                } else {
+                    Write-Output "dist push failed with exit code $LASTEXITCODE."
+                }
+            } finally {
+                Pop-Location
+            }
+            git worktree remove --force $wt 2>$null | Out-Null
         }
     } catch {
         Write-Output "dist publish skipped: $_"

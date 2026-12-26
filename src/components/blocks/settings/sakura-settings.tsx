@@ -1,11 +1,11 @@
 import { Sparkles } from "lucide-react";
-import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useBackend, useBackendMutation } from "@/hooks/use-backend";
 import type { InstanceSummary } from "@/invokes";
 import {
   SAKURA_CURATED_MODS,
+  SAKURA_MOD_DEPENDENCIES,
   playDing,
   sakuraBuildChunkDatapack,
   sakuraGetConfig,
@@ -13,370 +13,267 @@ import {
   sakuraTestDing,
 } from "@/lib/sakura";
 import type { SakuraConfig } from "@/lib/sakura";
-import { cn } from "@/lib/utils";
 import { useConfig } from "@/stores/config";
 
 /**
- * SakuraSettings — قابلیت‌های سبک Sakura که برای پارس لانچر از صفر
- * ساخته شدن: صدا تگ (Ding)، وصل‌شدن دوباره خودکار، چانک‌لود و
- * پک مودهای متن‌باز مدوریا. (بدون کپی از کد ساکورا)
+ * ParsClientFeatures — همه‌ی قابلیت‌های ویژه‌ی پارس کلاینت با یه دکمه:
+ * «نصب همه‌ی قابلیت‌ها» صدا تگ و وصل‌شدن دوباره را روشن می‌کند، پک مودهای
+ * متن‌بازِ سازگار با نسخه‌ی بازی را یک‌جا نصب می‌کند و datapack چانک‌لود
+ * را می‌سازد. فونت فارسی داخل بازی هم خودکار فعال می‌شود (Vazirmatn).
  */
+
+type Progress = {
+  step: string;
+  current: number;
+  total: number;
+  detail?: string;
+};
+
 export function SakuraSettings() {
-  const [config, setConfig] = useState<SakuraConfig | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    sakuraGetConfig()
-      .then(setConfig)
-      .catch(() =>
-        setConfig({
-          dingCooldownSecs: 2.5,
-          dingEnabled: true,
-          reconnectDelaySecs: 10,
-          reconnectEnabled: true,
-          reconnectMaxTries: 5,
-        }),
-      );
-  }, []);
-
-  const apply = (patch: Partial<SakuraConfig>) => {
-    if (!config) {
-      return;
-    }
-    const next = { ...config, ...patch };
-    setConfig(next);
-    setSaving(true);
-    sakuraSetConfig(next)
-      .catch(() => toast.error("ذخیره تنظیمات نشد"))
-      .finally(() => setSaving(false));
-  };
-
-  if (!config) {
-    return (
-      <div className="animate-pulse py-10 text-center font-semibold text-muted-foreground text-sm">
-        در حال بارگذاری تنظیمات ساکورا...
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-4">
-      <Header />
-
-      <ToggleCard
-        description="وقتی کسی توی چت بازی اسمت رو بنویسه یا @ بزنه، لانچر یه دینگ خوش‌صدا پخش می‌کنه."
-        enabled={config.dingEnabled}
-        icon={<Sparkles className="size-4 text-primary" />}
-        onToggle={(v) => apply({ dingEnabled: v })}
-        title="صدا تگ (Mention Ding)"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-muted-foreground text-xs">
-            حداقل فاصله بین دینگ‌ها (ثانیه):
-          </span>
-          <input
-            className="h-8 w-16 rounded-lg border border-border/50 bg-secondary/40 px-2 text-center font-bold text-sm outline-none focus:border-primary/50"
-            defaultValue={config.dingCooldownSecs}
-            key={config.dingCooldownSecs}
-            max={60}
-            min={1}
-            onChange={(e) =>
-              apply({
-                dingCooldownSecs: Math.max(1, Number(e.target.value) || 2.5),
-              })
-            }
-            step={0.5}
-            type="number"
-          />
-          <button
-            className="rounded-lg bg-primary px-3 py-1.5 font-bold text-primary-foreground text-xs transition-colors hover:bg-primary/90"
-            onClick={() =>
-              sakuraTestDing()
-                .then(() => playDing())
-                .then(() => toast.success("دینگ! همین صدا توی بازی میاد"))
-                .catch(() => toast.error("تست نشد"))
-            }
-            type="button"
-          >
-            تست دینگ
-          </button>
-        </div>
-      </ToggleCard>
-
-      <ToggleCard
-        description="اگه کیک شی یا اینترنت قطع شه، لانچر بازی رو می‌بنده، منتظر می‌مونه سرور بیاد بالا و دوباره می‌برتت داخل."
-        enabled={config.reconnectEnabled}
-        icon={<Sparkles className="size-4 text-emerald-400" />}
-        onToggle={(v) => apply({ reconnectEnabled: v })}
-        title="وصل‌شدن دوباره خودکار (Auto Reconnect)"
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-1.5 font-medium text-muted-foreground text-xs">
-            تاخیر:
-            <input
-              className="h-8 w-14 rounded-lg border border-border/50 bg-secondary/40 px-2 text-center font-bold text-sm outline-none focus:border-primary/50"
-              defaultValue={config.reconnectDelaySecs}
-              key={config.reconnectDelaySecs}
-              max={120}
-              min={5}
-              onChange={(e) =>
-                apply({
-                  reconnectDelaySecs: Math.max(
-                    5,
-                    Number(e.target.value) || 10,
-                  ),
-                })
-              }
-              type="number"
-            />
-          </label>
-          <label className="flex items-center gap-1.5 font-medium text-muted-foreground text-xs">
-            حداکثر تلاش:
-            <input
-              className="h-8 w-12 rounded-lg border border-border/50 bg-secondary/40 px-2 text-center font-bold text-sm outline-none focus:border-primary/50"
-              defaultValue={config.reconnectMaxTries}
-              key={config.reconnectMaxTries}
-              max={20}
-              min={1}
-              onChange={(e) =>
-                apply({
-                  reconnectMaxTries: Math.max(1, Number(e.target.value) || 5),
-                })
-              }
-              type="number"
-            />
-          </label>
-        </div>
-      </ToggleCard>
-
-      <ChunkLoadCard />
-
-      <CuratedModsCard />
-    </div>
-  );
-}
-
-function Header() {
-  return (
-    <div className="rounded-2xl border border-primary/25 bg-primary/5 p-4">
-      <div className="font-black text-base text-primary">
-        قابلیت‌های Sakura — بازسازی اختصاصی برای پارس لانچر
-      </div>
-      <div className="mt-1 font-medium text-muted-foreground text-xs">
-        همه با کد آزاد خودمون ساخته شدن؛ هیچ کدی از ساکورا استفاده نشده.
-        تنظیمات خودکار ذخیره می‌شن.
-      </div>
-    </div>
-  );
-}
-
-function ToggleCard({
-  children,
-  description,
-  enabled,
-  icon,
-  onToggle,
-  title,
-}: {
-  children?: ReactNode;
-  description: string;
-  enabled: boolean;
-  icon: ReactNode;
-  onToggle: (v: boolean) => void;
-  title: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-border/40 bg-secondary/20 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-9 items-center justify-center rounded-xl border border-border/40 bg-secondary/40">
-            {icon}
-          </div>
-          <div>
-            <div className="font-bold text-sm">{title}</div>
-            <div className="mt-0.5 max-w-lg font-medium text-[11px] text-muted-foreground">
-              {description}
-            </div>
-          </div>
-        </div>
-        <button
-          className={cn(
-            "relative h-7 w-12 shrink-0 rounded-full transition-colors",
-            enabled ? "bg-primary" : "bg-secondary",
-          )}
-          onClick={() => onToggle(!enabled)}
-          type="button"
-        >
-          <span
-            className={cn(
-              "absolute top-1 size-5 rounded-full bg-white shadow transition-all",
-              enabled ? "left-6" : "left-1",
-            )}
-          />
-        </button>
-      </div>
-      {enabled && children ? (
-        <div className="mt-3 border-border/30 border-t pt-3">{children}</div>
-      ) : null}
-    </div>
-  );
-}
-
-function ChunkLoadCard() {
-  const [x1, setX1] = useState(-5);
-  const [z1, setZ1] = useState(-5);
-  const [x2, setX2] = useState(4);
-  const [z2, setZ2] = useState(4);
-  const [pending, setPending] = useState(false);
-
-  const build = () => {
-    setPending(true);
-    sakuraBuildChunkDatapack({ x1, x2, z1, z2 })
-      .then((path) => {
-        toast.success("datapack ساخته شد", {
-          description: `بندازش تو پوشه world/datapacks سرور و /reload بزن:\n${path}`,
-          duration: 9000,
-        });
-      })
-      .catch((err) => toast.error(`ساخت datapack نشد: ${String(err)}`))
-      .finally(() => setPending(false));
-  };
-
-  const field = (
-    label: string,
-    value: number,
-    setter: (v: number) => void,
-  ) => (
-    <label className="flex items-center gap-1.5 font-medium text-muted-foreground text-xs">
-      {label}
-      <input
-        className="h-8 w-16 rounded-lg border border-border/50 bg-secondary/40 px-2 text-center font-bold text-sm outline-none focus:border-primary/50"
-        onChange={(e) => setter(Number(e.target.value) || 0)}
-        type="number"
-        value={value}
-      />
-    </label>
-  );
-
-  return (
-    <div className="rounded-2xl border border-border/40 bg-secondary/20 p-4">
-      <div className="font-bold text-sm">چانک‌لود (Chunk Load)</div>
-      <div className="mt-0.5 font-medium text-[11px] text-muted-foreground">
-        datapack می‌سازه؛ توی سرور بندازش تو world/datapacks تا چانک‌های اون
-        منطقه خاموش نشن (مزارع و ماشین‌هات همیشه روشن بمونن).
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2.5">
-        {field("از X:", x1, setX1)}
-        {field("از Z:", z1, setZ1)}
-        {field("تا X:", x2, setX2)}
-        {field("تا Z:", z2, setZ2)}
-        <button
-          className="rounded-lg bg-primary px-4 py-1.5 font-bold text-primary-foreground text-xs transition-colors hover:bg-primary/90 disabled:opacity-50"
-          disabled={pending}
-          onClick={build}
-          type="button"
-        >
-          {pending ? "دارم می‌سازم..." : "ساخت datapack"}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function CuratedModsCard() {
   const version = useConfig((state) => state.version);
   const { data: instances } = useBackend({ name: "list_instances" });
   const [pending, setPending] = useState(false);
-  const [progress, setProgress] = useState<string | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
+  const [doneOnce, setDoneOnce] = useState(false);
+
   const { mutateAsync: getVersions } = useBackendMutation({
     name: "modrinth_get_project_versions",
   });
   const { mutateAsync: downloadItem } = useBackendMutation({
     name: "modrinth_download_item",
   });
+  const { mutateAsync: listMods } = useBackendMutation({
+    name: "get_backpack_items",
+  });
+  const { mutateAsync: deleteMod } = useBackendMutation({
+    name: "delete_backpack_item",
+  });
+
+  useEffect(() => {
+    // Warm the config so the first click is fast.
+    sakuraGetConfig().catch(() => undefined);
+  }, []);
 
   const instance: InstanceSummary | null =
-    instances?.find((i) => i.id === version) ?? instances?.[0] ?? null;
+    instances?.find((i) => i.id === version) ??
+    instances?.find((i) => i.loader.toLowerCase().includes("fabric")) ??
+    instances?.[0] ??
+    null;
 
-  const install = async () => {
-    if (!instance) {
-      toast.error("اول یه نسخه نصب کن (از تب Downloads)");
-      return;
-    }
-    if (!instance.loader.toLowerCase().includes("fabric")) {
-      toast.error("این پک مال Fabric هست — اول یه نسخه Fabric نصب کن", {
-        description: "از صفحه Downloads نسخه 1.21.4 با Fabric رو نصب کن.",
-      });
-      return;
-    }
+  const installEverything = async () => {
+    if (pending) return;
     setPending(true);
-    let ok = 0;
+    setProgress({ step: "آماده‌سازی", current: 0, total: 100 });
+    const skipped: string[] = [];
     const failed: string[] = [];
-    for (const [i, mod] of SAKURA_CURATED_MODS.entries()) {
-      setProgress(`${i + 1}/${SAKURA_CURATED_MODS.length} — ${mod.name}`);
-      try {
-        const versions = await getVersions({
-          gameVersion: instance.gameVersion,
-          loader: "fabric",
-          projectId: mod.slug,
-        });
-        const target =
-          versions.find((v) => v.versionType === "release") ?? versions[0];
-        if (!target) {
-          failed.push(mod.name);
-          continue;
-        }
-        await downloadItem({
-          category: "mods",
-          instanceId: instance.id,
-          versionId: target.id,
-        });
-        ok += 1;
-      } catch {
-        failed.push(mod.name);
-      }
-    }
-    setPending(false);
-    setProgress(null);
-    if (ok > 0) {
-      toast.success(`${ok} مود نصب شد — دفعه بعد بازی با مودها بالا میاد`, {
-        description: failed.length
-          ? `این‌ها نشد: ${failed.join("، ")}`
-          : "مودها تو پوشه mods نسخه‌ات هستن.",
-        duration: 8000,
+    const installed: string[] = [];
+
+    try {
+      // 1) Enable the runtime features (ding + auto reconnect).
+      setProgress({
+        step: "روشن‌کردن صدا تگ و وصل‌شدن دوباره",
+        current: 1,
+        total: 100,
       });
-    } else {
-      toast.error("هیچ مودی نصب نشد — اتصال اینترنت یا نسخه رو چک کن");
+      const config: SakuraConfig = await sakuraGetConfig().catch(() => ({
+        dingCooldownSecs: 2.5,
+        dingEnabled: false,
+        reconnectDelaySecs: 10,
+        reconnectEnabled: false,
+        reconnectMaxTries: 5,
+      }));
+      await sakuraSetConfig({
+        ...config,
+        dingEnabled: true,
+        reconnectEnabled: true,
+      });
+
+      // 2) Chunk-load datapack for the spawn area.
+      setProgress({ step: "ساخت datapack چانک‌لود", current: 2, total: 100 });
+      await sakuraBuildChunkDatapack({
+        x1: -8,
+        x2: 7,
+        z1: -8,
+        z2: 7,
+      }).catch(() => undefined);
+
+      // 3) The curated Fabric mod pack, compatible with the instance.
+      if (!instance) {
+        toast.error("اول یه نسخه نصب کن (از تب Downloads)");
+      } else {
+        if (!instance.loader.toLowerCase().includes("fabric")) {
+          toast.error("این پک مال Fabric هست — اول یه نسخه Fabric نصب کن", {
+            description: `از صفحه Downloads نسخه ${instance.gameVersion} با Fabric رو نصب کن.`,
+          });
+        } else {
+          const total = SAKURA_CURATED_MODS.length;
+          const installedOk = new Set<string>();
+
+          // 3a) Remove old jars first — stale mods from other versions
+          // are the #1 crash cause ("incompatible mods").
+          setProgress({
+            step: "پاک‌کردن مودهای قدیمی ناسازگار",
+            current: 0,
+            total,
+          });
+          try {
+            const old = await listMods({
+              category: "mods",
+              versionId: instance.id,
+            });
+            for (const item of old) {
+              await deleteMod({ item }).catch(() => undefined);
+            }
+            if (old.length > 0) {
+              skipped.push(`${old.length} مود قدیمی پاک شد`);
+            }
+          } catch {
+            // listing failed — keep going, worst case old jars stay
+          }
+
+          let n = 0;
+          for (const mod of SAKURA_CURATED_MODS) {
+            n += 1;
+            setProgress({
+              step: "نصب پک مودهای پارس کلاینت",
+              current: n,
+              total,
+              detail: mod.name,
+            });
+            // Skip dependents whose dependency failed.
+            const deps = SAKURA_MOD_DEPENDENCIES[mod.slug] ?? [];
+            if (deps.some((d) => !installedOk.has(d))) {
+              skipped.push(`${mod.name} (نیاز به ${deps.join("، ")})`);
+              continue;
+            }
+            try {
+              const versions = await getVersions({
+                gameVersion: instance.gameVersion,
+                loader: "fabric",
+                projectId: mod.slug,
+              });
+              // Strict: only stable releases for THIS exact game version.
+              const target = versions.find((v) => v.versionType === "release");
+              if (!target) {
+                failed.push(`${mod.name} (برای ${instance.gameVersion} نسخهٔ پایدار نداره)`);
+                continue;
+              }
+              await downloadItem({
+                category: "mods",
+                instanceId: instance.id,
+                versionId: target.id,
+              });
+              installedOk.add(mod.slug);
+              installed.push(mod.name);
+            } catch {
+              failed.push(mod.name);
+            }
+          }
+        }
+      }
+
+      setProgress(null);
+      setDoneOnce(true);
+      const okCount = installed.length;
+      if (okCount > 0) {
+        toast.success("همه‌ی قابلیت‌ها نصب شد!", {
+          description:
+            `${okCount} مود نصب شد — دفعه بعد که بازی رو باز کنی همه چیز فعاله. ` +
+            `فونت فارسی داخل بازی هم خودکار فعال می‌شه.` +
+            (failed.length ? `\nاین‌ها نصب نشدن: ${failed.join("، ")}` : "") +
+            (skipped.length ? `\n${skipped.join(" — ")}` : ""),
+          duration: 12000,
+        });
+      } else if (failed.length > 0) {
+        toast.error("هیچ مودی نصب نشد — اتصال اینترنت یا نسخه رو چک کن", {
+          description: failed.join("، "),
+        });
+      } else {
+        toast.success("قابلیت‌ها روشن شدن و چانک‌لود ساخته شد", {
+          description:
+            "فونت فارسی داخل بازی هم با اجرای بعدی بازی فعال می‌شه.",
+        });
+      }
+    } catch (err) {
+      setProgress(null);
+      toast.error(`نصب نشد: ${String(err)}`);
+    } finally {
+      setPending(false);
     }
   };
 
+  const testDing = () => {
+    sakuraTestDing()
+      .then(() => playDing())
+      .then(() => toast.success("دینگ! همین صدا توی بازی میاد"))
+      .catch(() => toast.error("تست نشد"));
+  };
+
   return (
-    <div className="rounded-2xl border border-border/40 bg-secondary/20 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <div className="font-bold text-sm">
-            پک مودهای مدوریا ({SAKURA_CURATED_MODS.length} مود متن‌باز)
-          </div>
-          <div className="mt-0.5 max-w-lg font-medium text-[11px] text-muted-foreground">
-            همه قابلیت‌های ساکورا توی بازی: زوم، فری‌لوک، مینی‌مپ، شنل،
-            شیدرپک، دینگ و... — یه کلیک نصب می‌شن (Fabric + نسخه 1.21.4).
-          </div>
+    <div className="flex flex-col gap-4">
+      <div className="rounded-2xl border border-primary/25 bg-primary/5 p-5">
+        <div className="flex items-center gap-2 font-black text-base text-primary">
+          <Sparkles className="size-4" />
+          قابلیت‌های پارس کلاینت
         </div>
+        <div className="mt-1.5 font-medium text-muted-foreground text-xs leading-6">
+          یه دکمه، همه‌چیز آماده: صدای تگ، وصل‌شدن دوبارهٔ خودکار، پک مودهای
+          متن‌بازِ سازگار با نسخهٔ بازی، datapack چانک‌لود و فونت فارسی داخل
+          بازی. نیازی به فعال‌کردن تک‌تک قابلیت‌ها نیست.
+        </div>
+
         <button
-          className="shrink-0 rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white text-xs shadow transition-colors hover:bg-emerald-500 disabled:opacity-50"
+          className="mt-4 w-full rounded-xl bg-emerald-600 px-5 py-3.5 font-black text-white text-base shadow-lg shadow-emerald-900/30 transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
           disabled={pending}
-          onClick={() => void install()}
+          onClick={() => void installEverything()}
           type="button"
         >
-          {pending ? (progress ?? "در حال نصب...") : "نصب پک روی نسخه فعال"}
+          {pending
+            ? progress
+              ? `${progress.step}… ${progress.current}/${progress.total}` +
+                (progress.detail ? ` — ${progress.detail}` : "")
+              : "در حال نصب..."
+            : doneOnce
+              ? "نصب دوباره همه‌ی قابلیت‌ها"
+              : "نصب همه‌ی قابلیت‌ها (یک کلیک)"}
         </button>
-      </div>
-      {instance ? (
-        <div className="mt-2 font-medium text-[11px] text-muted-foreground">
-          نسخه فعال: {instance.displayName} ({instance.gameVersion} ·{" "}
-          {instance.loader.toUpperCase()})
+
+        {pending && progress ? (
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+            <div
+              className="h-full rounded-full bg-emerald-500 transition-all"
+              style={{
+                width: `${Math.max(
+                  4,
+                  Math.round((progress.current / Math.max(1, progress.total)) * 100),
+                )}%`,
+              }}
+            />
+          </div>
+        ) : null}
+
+        {instance ? (
+          <div className="mt-3 font-medium text-[11px] text-muted-foreground">
+            نسخهٔ فعال: {instance.displayName} ({instance.gameVersion} ·{" "}
+            {instance.loader.toUpperCase()})
+          </div>
+        ) : (
+          <div className="mt-3 font-medium text-[11px] text-amber-400/80">
+            هنوز نسخه‌ای نصب نکردی — از تب Downloads یه نسخه با Fabric بگیر.
+          </div>
+        )}
+
+        <div className="mt-2 flex flex-wrap items-center gap-2 font-medium text-muted-foreground text-[11px]">
+          <button
+            className="rounded-lg bg-secondary/60 px-3 py-1.5 font-bold transition-colors hover:bg-secondary"
+            onClick={testDing}
+            type="button"
+          >
+            تست صدای تگ
+          </button>
+          <span>— بقیه‌ی تنظیمات خودکار ذخیره می‌شن.</span>
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }

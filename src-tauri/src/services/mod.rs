@@ -12,6 +12,7 @@ pub mod mc_ping;
 pub mod mod_manager;
 pub mod modrinth_helper;
 pub mod path_safety;
+pub mod persian_font;
 pub mod repair;
 pub mod sakura;
 pub mod utils;

@@ -1,6 +1,6 @@
 [package]
 name = "parslauncher"
-version = "1.0.0"
+version = "3.1.0"
 description = "Pars Launcher — modern Minecraft launcher by RiSoo"
 authors = ["RiSoo"]
 edition = "2021"
