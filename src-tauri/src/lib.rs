@@ -57,7 +57,7 @@ pub static GLOBAL_CACHE: LazyLock<sync::Mutex<Global>> = LazyLock::new(|| {
 });
 
 pub const LAUNCHER_NAME: &str = "ParsLauncher";
-pub const LAUNCHER_VERSION: &str = "2.0.0";
+pub const LAUNCHER_VERSION: &str = "3.1.0";
 
 /// Direct-connect target passed on the command line
 /// (`--server <host>[:port]` or `--server <host> --port <port>`).
@@ -179,6 +179,10 @@ pub fn run() {
                     info!("manifest download failed (will use cache if present): {e:?}");
                 }
             });
+
+            // Pre-cache the Vazirmatn TTF for the Persian in-game font pack
+            // (ParsFont) so the first launch already ships it.
+            crate::services::persian_font::spawn_cache_task();
 
             let app_handle = app.handle().clone();
             let shared_history = Arc::new(Mutex::new(VecDeque::with_capacity(10000)));
