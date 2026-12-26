@@ -1,0 +1,4 @@
+CI-PRECARGO started 2026-12-26T15:23:52.345Z
+repo=RiSooDEV/ParsLauncher run=51967443325 sha=6ec3a4a3cf80944023a33750d668635cfa9fdab3
+node=v22.24.0 platform=win32 arch=x64
+rustc 1.100.0 (0ef1bc386 2026-11-09)
