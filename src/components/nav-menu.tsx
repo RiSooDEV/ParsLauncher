@@ -10,7 +10,7 @@ import {
   ShirtIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Music2, Sparkles } from "lucide-react";
+import { Flower2, Music2, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
  * TopNav — horizontal pill navigation shown in the launcher's top bar.
  * One entry per section; the active pill is highlighted with the Pars
  * accent. Icons use Hugeicons (like the rest of the app) plus lucide
- * for the assistant sparkle and the music note.
+ * for the assistant sparkle, the music note and the Pars flower.
  */
 export function TopNav() {
   const { t } = useTranslation();
@@ -44,6 +44,11 @@ export function TopNav() {
       icon: <Music2 className="size-4 text-primary" />,
       title: t("nav_music", "Music"),
       url: "/music",
+    },
+    {
+      icon: <Flower2 className="size-4 text-rose-300" />,
+      title: t("nav_sakura", "Pars Center"),
+      url: "/sakura",
     },
     {
       icon: <HugeiconsIcon icon={Package01Icon} strokeWidth={2} />,
