@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
  * TopNav — horizontal pill navigation shown in the launcher's top bar.
  * One entry per section; the active pill is highlighted with the Pars
  * accent. Icons use Hugeicons (like the rest of the app) plus lucide
- * for the assistant sparkle, the music note and the Sakura flower.
+ * for the assistant sparkle, the music note and the Pars flower.
  */
 export function TopNav() {
   const { t } = useTranslation();
@@ -47,7 +47,7 @@ export function TopNav() {
     },
     {
       icon: <Flower2 className="size-4 text-rose-300" />,
-      title: t("nav_sakura", "Sakura"),
+      title: t("nav_sakura", "Pars Center"),
       url: "/sakura",
     },
     {
