@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Square, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Outlet } from "react-router";
+import { Outlet, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { DownloadsListener } from "./components/blocks/downloads/downloads-listener";
 import { ParsUpdateListener } from "./components/pars/update-listener";
@@ -26,9 +26,8 @@ import {
 import { useLocale } from "./stores/locale";
 
 /**
- * SakuraDingListener — global listener for Sakura session events:
+ * ParsDingListener — global listener for Pars Client session events:
  * plays the mention ding and surfaces reconnect status as toasts.
- * (Sakura-style feature rebuilt for Pars Launcher — original code.)
  */
 function SakuraDingListener() {
   const { locale } = useLocale();
@@ -40,7 +39,7 @@ function SakuraDingListener() {
       if (status.state.startsWith("reconnect-wait")) {
         toast.info(
           isFa
-            ? `قطع شدی — تلاش ${status.attempt} برای وصل دوباره به مدوریا...`
+            ? `قطع شدی — تلاش ${status.attempt} برای وصل دوباره به سرور...`
             : `Disconnected — reconnect attempt ${status.attempt}...`,
         );
       } else if (
@@ -91,7 +90,7 @@ export default function Layout() {
 }
 
 /**
- * InnerLayout — Pars Launcher's own chrome: a top navigation bar
+ * InnerLayout — Pars Client's own chrome: a top navigation bar
  * (brand → nav pills → profile switchers → window controls) instead of
  * the side-rail layout the upstream fork inherited. All useBackend /
  * useBackendMutation / Tauri window calls live here.
@@ -100,6 +99,7 @@ function InnerLayout() {
   const { locale } = useLocale();
   const isRtl = locale === "fa";
   const tauriWindow = getCurrentWindow();
+  const navigate = useNavigate();
   const [isMaximized, setIsMaximized] = useState(false);
 
   const { data: backendMaximized } = useBackend({
@@ -134,10 +134,20 @@ function InnerLayout() {
           .then(setIsMaximized)
           .catch(() => undefined);
       }
+      // "M" — open the music page instantly (global shortcut). Skip when
+      // the user is typing in a text field.
+      if (e.key === "m" || e.key === "M" || e.key === "م") {
+        const el = e.target as HTMLElement | null;
+        const tag = el?.tagName?.toLowerCase();
+        if (tag === "input" || tag === "textarea" || el?.isContentEditable) {
+          return;
+        }
+        navigate("/music");
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleMaximized]);
+  }, [toggleMaximized, navigate]);
 
   useEffect(() => {
     useAccountStore.getState().fetchUser();
@@ -170,7 +180,7 @@ function InnerLayout() {
           data-tauri-drag-region="false"
         >
           <img
-            alt="Pars Launcher"
+            alt="Pars Client"
             className="size-7"
             height={28}
             src="/icon.png"
@@ -178,7 +188,7 @@ function InnerLayout() {
           />
           <div className="hidden leading-none sm:block">
             <div className="font-black text-[13px] tracking-wide">
-              Pars Launcher
+              Pars Client
             </div>
             <div className="mt-0.5 font-medium text-[9px] text-primary/80 uppercase tracking-[0.18em]">
               MethoriaCraft
