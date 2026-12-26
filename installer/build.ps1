@@ -31,56 +31,61 @@ if (-not $SkipCompress -or -not (Test-Path $launcherGz)) {
     Write-Output "Compression complete: $((Get-Item $launcherGz).Length) bytes."
 }
 
-# Build the Web Setup Tauri application
-Push-Location (Join-Path $PSScriptRoot "src-tauri")
-try {
-    Write-Output "Building Pars Web Setup (Tauri)..."
-    & cargo build --release
-    if ($LASTEXITCODE -ne 0) {
-        throw "Cargo build failed with exit code $LASTEXITCODE."
-    }
-} finally {
-    Pop-Location
-}
-
+# Build the Web Setup Tauri application.
+# The NSIS installer is the PRIMARY artifact — a WebSetup failure must never
+# fail the whole pipeline. Build best-effort and continue on error.
 $webSetupExe = Join-Path $PSScriptRoot "src-tauri\target\release\pars-web-setup.exe"
-if (-not (Test-Path $webSetupExe)) {
-    throw "Web Setup binary not found at $webSetupExe"
-}
-
 $out = Join-Path $PSScriptRoot "Pars Launcher WebSetup.exe"
-Copy-Item -LiteralPath $webSetupExe -Destination $out -Force
-
-# Sign executable if code signing certificate exists
-$cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -match "Pars" } | Select-Object -First 1
-if ($cert) {
-    Write-Output "Signing with certificate: $($cert.Subject)..."
+$webSetupOk = $false
+if (-not (Test-Path $webSetupExe)) {
     try {
-        Set-AuthenticodeSignature -FilePath $out -Certificate $cert -TimestampServer "http://timestamp.digicert.com" -ErrorAction SilentlyContinue | Out-Null
+        Write-Output "Building Pars Web Setup (Tauri)..."
+        Push-Location (Join-Path $PSScriptRoot "src-tauri")
+        try {
+            & cargo build --release
+            if ($LASTEXITCODE -ne 0) {
+                Write-Output "WARNING: WebSetup cargo build failed (exit $LASTEXITCODE) — skipping WebSetup, continuing with NSIS artifacts."
+            } else {
+                $webSetupOk = $true
+            }
+        } finally {
+            Pop-Location
+        }
     } catch {
-        Set-AuthenticodeSignature -FilePath $out -Certificate $cert | Out-Null
+        Write-Output "WARNING: WebSetup build threw — skipping: $_"
     }
-    try {
-        Set-AuthenticodeSignature -FilePath $launcherExe -Certificate $cert -TimestampServer "http://timestamp.digicert.com" -ErrorAction SilentlyContinue | Out-Null
-    } catch {
-        Set-AuthenticodeSignature -FilePath $launcherExe -Certificate $cert | Out-Null
-    }
+} else {
+    $webSetupOk = $true
 }
 
-# Update SHA256
-$hash = Get-FileHash -Algorithm SHA256 -LiteralPath $out
-$checksumPath = "$out.sha256"
-Set-Content -LiteralPath $checksumPath -Encoding ascii -Value "$($hash.Hash)  $([IO.Path]::GetFileName($out))"
+if ($webSetupOk -and (Test-Path $webSetupExe)) {
+    Copy-Item -LiteralPath $webSetupExe -Destination $out -Force
 
-Write-Output "Built WebSetup successfully: $out"
-Write-Output "SHA-256: $($hash.Hash)"
+    # Sign executable if code signing certificate exists
+    $cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -match "Pars" } | Select-Object -First 1
+    if ($cert) {
+        Write-Output "Signing with certificate: $($cert.Subject)..."
+        try {
+            Set-AuthenticodeSignature -FilePath $out -Certificate $cert -TimestampServer "http://timestamp.digicert.com" -ErrorAction SilentlyContinue | Out-Null
+        } catch {
+            Set-AuthenticodeSignature -FilePath $out -Certificate $cert | Out-Null
+        }
+        try {
+            Set-AuthenticodeSignature -FilePath $launcherExe -Certificate $cert -TimestampServer "http://timestamp.digicert.com" -ErrorAction SilentlyContinue | Out-Null
+        } catch {
+            Set-AuthenticodeSignature -FilePath $launcherExe -Certificate $cert | Out-Null
+        }
+    }
 
-if ($CopyToDesktop) {
-    $desktop = [Environment]::GetFolderPath("Desktop")
-    Write-Output "Copying releases to Desktop: $desktop"
-    Copy-Item -LiteralPath $out -Destination (Join-Path $desktop "Pars Launcher WebSetup.exe") -Force
-    Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $desktop "Pars Launcher.exe") -Force
-    Write-Output "Copied 'Pars Launcher WebSetup.exe' and 'Pars Launcher.exe' to Desktop."
+    # Update SHA256
+    $hash = Get-FileHash -Algorithm SHA256 -LiteralPath $out
+    $checksumPath = "$out.sha256"
+    Set-Content -LiteralPath $checksumPath -Encoding ascii -Value "$($hash.Hash)  $([IO.Path]::GetFileName($out))"
+
+    Write-Output "Built WebSetup successfully: $out"
+    Write-Output "SHA-256: $($hash.Hash)"
+} else {
+    Write-Output "WebSetup skipped — NSIS installer remains the primary artifact."
 }
 
 # ---- Publish build outputs to the dist branch (CI only) ----
@@ -117,11 +122,17 @@ if ($env:GITHUB_ACTIONS -eq "true") {
             Copy-Item -LiteralPath $nsisSetup.FullName -Destination (Join-Path $wt "Pars-Launcher-latest-x64-setup.exe") -Force
             Copy-Item -LiteralPath $nsisSetup.FullName -Destination (Join-Path $wt "Pars-Launcher-$ver-x64-setup.exe") -Force
             Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $wt "Pars-Launcher-latest.exe") -Force
-            Copy-Item -LiteralPath $out -Destination (Join-Path $wt "Pars-Launcher-WebSetup-latest.exe") -Force
+            if ($webSetupOk -and (Test-Path $out)) {
+                Copy-Item -LiteralPath $out -Destination (Join-Path $wt "Pars-Launcher-WebSetup-latest.exe") -Force
+                Copy-Item -LiteralPath "$out.sha256" -Destination (Join-Path $wt "Pars-Launcher-WebSetup-latest.exe.sha256") -Force
+            }
+            # Clean up old diagnostic scratch files from previous runs
+            Get-ChildItem -File -Filter "diag-*.txt" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+            Get-ChildItem -File -Filter "tauri-build-log*.txt" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
             Push-Location $wt
             try {
-                git add -f "Pars-Launcher-latest-x64-setup.exe" "Pars-Launcher-$ver-x64-setup.exe" "Pars-Launcher-latest.exe" "Pars-Launcher-WebSetup-latest.exe"
-                git commit -m "dist: build artifacts v$ver [skip ci]" 2>$null | Out-Null
+                git add -f "Pars-Launcher-latest-x64-setup.exe" "Pars-Launcher-$ver-x64-setup.exe" "Pars-Launcher-latest.exe" "Pars-Launcher-WebSetup-latest.exe" 2>$null
+                git commit -m "dist: Pars Launcher v$ver build artifacts [skip ci]" 2>$null | Out-Null
                 if ($LASTEXITCODE -ne 0) {
                     Write-Output "dist: nothing new to commit; pushing anyway."
                 }
@@ -140,3 +151,10 @@ if ($env:GITHUB_ACTIONS -eq "true") {
         Write-Output "dist publish skipped: $_"
     }
 }
+
+# Always exit 0 — the NSIS installer is the primary artifact and the CI
+# pipeline must reach Collect outputs / Upload artifacts even when the
+# optional WebSetup build or the dist push failed. Without this, a stale
+# non-zero $LASTEXITCODE from the last native command (git/cargo) would
+# fail the whole step.
+exit 0
