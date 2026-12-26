@@ -19,10 +19,10 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * MusicPage - Persian classics music player (Sakura-style feature rebuilt
- * for Pars Launcher; original implementation, no third-party code).
+ * MusicPage - Persian classics music player (Pars Client feature).
  * Streams Hayedeh / Ebi / Shapour / Googosh / Dariush classics (190 tracks)
- * directly from public archive.org items.
+ * from our own server (methoriacraft.ir — reachable by Iranian ISPs), with
+ * automatic fallbacks to the public archive and the VPS relay.
  */
 
 type FlatTrack = {
@@ -82,7 +82,29 @@ export default function MusicPage() {
   useEffect(() => {
     let alive = true;
     loadMusicCatalog()
-      .then((c) => {
+      .then(async (c) => {
+        // Re-point the embedded archive.org URLs to our own mirror so
+        // playback works without any VPN in Iran. The index map is a tiny
+        // JSON ({ archiveUrl: localFileName }) served next to the audio.
+        try {
+          const res = await fetch(
+            "https://methoriacraft.ir/dl/music/index-map.json",
+          );
+          if (res.ok) {
+            const map = (await res.json()) as Record<string, string>;
+            for (const album of c) {
+              for (const track of album.tracks) {
+                const file = map[track.url];
+                if (file) {
+                  track.url = `https://methoriacraft.ir/dl/music/${file}`;
+                }
+              }
+            }
+          }
+        } catch {
+          // map unavailable — archive URLs stay, the error fallback chain
+          // below still tries our mirror per track.
+        }
         if (alive) setCatalog(c);
       })
       .catch(() => {
@@ -149,9 +171,58 @@ export default function MusicPage() {
     setCurrent(globalIndex);
     if (a.getAttribute("data-src") !== item.track.url) {
       a.setAttribute("data-src", item.track.url);
+      a.removeAttribute("data-fb");
       a.src = item.track.url;
       a.load();
     }
+    const p = a.play();
+    if (p) p.catch(() => setPlaying(false));
+  };
+
+  /**
+   * Fallback chain when a track fails to load (network filtering, temporary
+   * outage, ...): our server -> public archive -> the VPS relay.
+   */
+  const handleAudioError = () => {
+    const a = audioRef.current;
+    if (!a) {
+      setPlaying(false);
+      return;
+    }
+    const original = a.getAttribute("data-src") ?? "";
+    if (!original) {
+      setPlaying(false);
+      return;
+    }
+    const fb = Number(a.getAttribute("data-fb") ?? "0");
+    if (fb >= 2) {
+      setPlaying(false);
+      return;
+    }
+    a.setAttribute("data-fb", String(fb + 1));
+    let candidates: string[] = [];
+    const m = original.match(/^https?:\/\/archive\.org\/download\/(.+)$/);
+    const m2 = original.match(/^https?:\/\/methoriacraft\.ir\/dl\/music\/(.+)$/);
+    if (m) {
+      // catalog still on archive.org (old build) — try our server, then relay
+      candidates = [
+        `https://methoriacraft.ir/dl/music/${m[1]}`,
+        `http://81.12.50.178:8842/${m[1]}`,
+      ];
+    } else if (m2) {
+      // our server failed — try public archive, then relay
+      candidates = [
+        `https://archive.org/download/${m2[1]}`,
+        `http://81.12.50.178:8842/${m2[1]}`,
+      ];
+    }
+    const next = candidates[fb];
+    if (!next) {
+      setPlaying(false);
+      return;
+    }
+    a.src = next;
+    a.load();
     const p = a.play();
     if (p) p.catch(() => setPlaying(false));
   };
@@ -209,9 +280,7 @@ export default function MusicPage() {
         preload="metadata"
         ref={audioRef}
         onEnded={() => step(1)}
-        onError={() => {
-          setPlaying(false);
-        }}
+        onError={handleAudioError}
         onLoadedMetadata={(e) => setDur(e.currentTarget.duration || 0)}
         onPause={() => setPlaying(false)}
         onPlay={() => setPlaying(true)}
@@ -390,7 +459,7 @@ export default function MusicPage() {
                 : t("music_no_track", "یه آهنگ انتخاب کن")}
             </div>
             <div className="truncate font-medium text-[11px] text-muted-foreground">
-              {currentFlat ? currentFlat.track.artist : "Pars Launcher Music"}
+              {currentFlat ? currentFlat.track.artist : "Pars Client Music"}
             </div>
           </div>
         </div>
@@ -494,7 +563,7 @@ export default function MusicPage() {
       <div className="shrink-0 text-center font-medium text-[10px] text-muted-foreground/60">
         {t(
           "music_note",
-          `پخش آنلاین از آرشیو عمومی — ${flatAll.length} آهنگ (${totalMb}MB) — فایلی داخل لانچر ذخیره نمی‌شه`,
+          `پخش آنلاین از سرور خودمون — ${flatAll.length} آهنگ (${totalMb}MB) — فایلی داخل لانچر ذخیره نمی‌شه`,
         )}
       </div>
     </div>
