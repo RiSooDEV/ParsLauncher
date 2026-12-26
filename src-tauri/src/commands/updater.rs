@@ -7,9 +7,9 @@ use crate::models::error::AppError;
 use crate::LAUNCHER_VERSION;
 
 /// Primary update source: our own server. api.github.com is throttled /
-/// unreliable for many Iranian ISPs, while mymadreseyar.ir (same box as the
-/// Minecraft server's resource pack) is always reachable by our players.
-const MANIFEST_URL: &str = "https://mymadreseyar.ir/pars/pars-launcher.json";
+/// unreliable for many Iranian ISPs, while methoriacraft.ir (the
+/// Minecraft server's own site) is always reachable by our players.
+const MANIFEST_URL: &str = "https://methoriacraft.ir/dl/pars-launcher.json";
 /// Fallback update source: GitHub releases of the real public repo.
 /// NOTE: 1.0.0 shipped checking the nonexistent ParsProjects org, so old
 /// builds never saw any update; 1.1.0+ checks here when the manifest is
